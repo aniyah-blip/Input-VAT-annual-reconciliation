@@ -355,7 +355,7 @@ var INCOME_TYPES = [
   { key: 'd_dividend', cls: 'D',  label: '持有股权（不含有价证券）取得的股息红利；持有股份公司普通股（含有价证券）取得的股息红利', hint: '权益法确认的投资收益不填这里。25号公告第二条第（三）项。' },
   { key: 'd_futures',  cls: 'D',  label: '货物期货交易（不含实物交割环节）', hint: '按平仓盈亏填写，不按合约成交额；亏损填负数，当月按0计入。25号公告第二条第（四）项。', floor0: true },
   { key: 'd_other',    cls: 'D',  label: '其他符合实施条例第二十二条规定的不得抵扣非应税交易', hint: '须在备注中写明判定理由。', needNote: true },
-  { key: 'd_pending',  cls: 'E',  label: '暂无法判断归类（暂按仅计入分母）', hint: '尚不能确认是否属于政策明确不得抵扣的非应税交易时选用。暂仅计入分母；确认后请改选正确类型。', needNote: true, pending: true },
+  { key: 'd_pending',  cls: 'E',  label: '待核实状态（历史兼容）', hint: '已确认属于非应税交易，但具体类别待核实；暂仅计入分母。', needNote: true, pending: true },
   { key: 'e_insurance',cls: 'E',  label: '作为被保险人获得保险赔付', hint: '25号公告第一条第（一）项。' },
   { key: 'e_donation', cls: 'E',  label: '接受货币性资产或者非货币性资产捐赠', hint: '非货币性资产按公允价值填写。25号公告第一条第（二）项。' },
   { key: 'e_penalty',  cls: 'E',  label: '因合同未履行且未发生应税交易而取得违约金等收入', hint: '合同履行中或履行后收取的违约金，通常应作为价款计入销售额，不填这里。25号公告第一条第（三）项。' },
@@ -393,6 +393,10 @@ function itemValue(it) {
   return v;
 }
 
+function isPendingItem(it) {
+  return it.pendingReview === true || it.type === 'd_pending';
+}
+
 /* 当月非应税交易收入汇总 */
 function monthIncome(e, m, opts) {
   opts = opts || {};
@@ -400,9 +404,11 @@ function monthIncome(e, m, opts) {
   (e.items || []).forEach(function (it) {
     if (num(it.month) !== m) return;
     if (opts.skipId && it.id === opts.skipId) return;
-    var t = TYPE_MAP[it.type]; if (!t) return;
+    var pending = isPendingItem(it), t = TYPE_MAP[it.type];
+    if (!t && !pending) return;
     var v = (opts.altId && it.id === opts.altId) ? num(it.altAmount) : itemValue(it);
-    if (t.cls === 'D') nd += v;
+    if (pending) ok += v;
+    else if (t.cls === 'D') nd += v;
     else if (t.cls === 'E') ok += v;
   });
   return { nd: nd, ok: ok };
@@ -442,7 +448,8 @@ function calc(e) {
   var a = annual(e);
   var res = { rows: a.rows, I: r2(a.I), numer: r2(a.numer), denom: r2(a.denom), R: a.R,
               Ttot: a.Ttot === null ? null : r2(a.Ttot), Tacc: r2(a.Tacc), delta: null,
-              rateEffect: null, fillEffect: null, warnings: [], sensitive: [], blocked: false };
+              rateEffect: null, fillEffect: null, warnings: [], sensitive: [], blocked: false,
+              provisional: (e.items || []).some(isPendingItem) };
   var W = res.warnings;
   var filledMonths = a.rows.filter(function (r) { return r.filled; }).length;
   res.filledMonths = filledMonths;
@@ -505,19 +512,19 @@ function calc(e) {
     W.push({ lv: 'warn', text: '清算调整数超过全年共用进项的5%，建议申报前与主管税务机关沟通。' });
 
   (e.items || []).forEach(function (it) {
-    var t = TYPE_MAP[it.type];
-    if (!t) W.push({ lv: 'warn', text: it.month + '月有一笔收入还没选类型，暂不参与计算。' });
-    if (t && t.needNote && !String(it.note || '').trim())
-      W.push({ lv: 'warn', text: it.month + '月“' + t.label + '”没有填写判定理由。' });
+    var pending = isPendingItem(it), t = pending ? null : TYPE_MAP[it.type];
+    if (!pending && !t) W.push({ lv: 'warn', text: it.month + '月有一笔收入还没选类型，暂不参与计算。' });
+    if ((pending || t && t.needNote) && !String(it.note || '').trim())
+      W.push({ lv: 'warn', text: it.month + '月' + (pending ? '待核实收入' : '“' + t.label + '”') + '没有填写判定理由。' });
     if (t && t.cls === 'S')
       W.push({ lv: 'warn', text: it.month + '月有“' + t.label + '”' + fmt(num(it.amount)) + '元。属于应税交易，不参与计算，请计入当月销售额后删除此行。' });
-    if (t && t.pending)
-      W.push({ lv: 'warn', text: it.month + '月有一笔' + fmt(num(it.amount)) + '元的收入归类待确认，暂仅计入分母。确认后请改选正确类型。' });
+    if (pending)
+      W.push({ lv: 'warn', text: it.month + '月有一笔' + fmt(num(it.amount)) + '元的非应税交易具体类别待核实，暂仅计入分母，清算结果为暂定。核实后请改选确定类型。' });
   });
 
   // 敏感性：单笔非应税收入对全年比例的影响
   (e.items || []).forEach(function (it) {
-    var t = TYPE_MAP[it.type]; if (!t || !inPeriod(e, num(it.month)) || !num(it.amount)) return;
+    var t = TYPE_MAP[it.type]; if (isPendingItem(it) || !t || !inPeriod(e, num(it.month)) || !num(it.amount)) return;
     var alt;
     if (t.cls === 'D' || t.cls === 'E') {
       alt = annual(e, { skipId: it.id });
@@ -1111,6 +1118,7 @@ function listHTML() {
       var e = V(S.entities[id]); var c = calc(effEntity(e).e);
       var nW = c.warnings.filter(function (w) { return w.lv !== 'info'; }).length;
       var st = yearLocked(id) ? '<span class="badge b-E">已登记</span>' : c.blocked ? '<span class="badge b-D">数据不全</span>' : nW ? '<span class="badge b-A6">' + nW + ' 条提示</span>' : '<span class="badge b-E">可申报</span>';
+      if (c.provisional) st += '<span class="badge b-A6">暂定结果</span>';
       var d = c.delta;
       var dTxt = d === null ? '—' : (d > 0 ? '<span class="pos-t">补转出 ' + fmt(d) + '</span>' : d < 0 ? '<span class="neg-t">转回 ' + fmt(-d) + '</span>' : '无需调整');
       return '<tr data-act="open" data-id="' + esc(id) + '" tabindex="0"><td><b>' + esc(e.name) + '</b>' + (e.taxId ? '<div class="muted small mono">' + esc(e.taxId) + '</div>' : '') + '</td>' +
@@ -1449,7 +1457,7 @@ function doUnlock() {
 
 var TYPE_KW = {
   d_abroad: '境外 转口贸易 离岸', d_equity: '股权转让 有价证券 股票 处置股权', d_dividend: '分红 股利 投资收益 普通股', d_futures: '期货 平仓 实物交割',
-  d_other: '其他', d_pending: '待定 不确定 拿不准', e_insurance: '理赔 赔款 保险', e_donation: '捐赠 受赠 赠与', e_penalty: '违约金 赔偿 解约',
+  d_other: '其他', e_insurance: '理赔 赔款 保险', e_donation: '捐赠 受赠 赠与', e_penalty: '违约金 赔偿 解约',
   e_free_service: '无偿服务 无偿提供服务', e_receivable: '应收账款 债权转让', e_subsidy: '补贴 补助 政府 稳岗 奖励', e_other: '其他', a6_interest: '利息 存款 银行',
   a6_fee: '行政事业性收费 政府性基金', a6_comp: '拆迁 征收 征用 补偿', f_agent: '代收 代付 代垫', f_equity_method: '权益法 投资收益',
   f_other: '往来款 暂收'
@@ -1458,7 +1466,7 @@ var TYPE_KW = {
 var TAXABLE_KW = ['补贴', '违约金', '价外费用', '视同销售'];
 var TAXABLE_NOTE = '价外费用、履约违约金、与销售收入或数量挂钩的补贴等属于应税交易，注意不在此填写。';
 function taxableHit(q) { q = String(q || ''); return TAXABLE_KW.some(function (k) { return q.indexOf(k) >= 0; }); }
-var PICKABLE = INCOME_TYPES.filter(function (t) { return !t.legacy; });
+var PICKABLE = INCOME_TYPES.filter(function (t) { return !t.legacy && !t.pending; });
 var GROUP_SHORT = { D: '明确不得抵扣 · 分子+分母', E: '其他非应税交易 · 仅分母', A6: '其他非应税交易 · 仅分母', F: '不计入', S: '应税交易 · 计入销售额' };
 var LABEL2KEY = {}; INCOME_TYPES.forEach(function (t) { LABEL2KEY[t.label] = t.key; });
 var LEGACY_TYPE_LABELS = {
@@ -1467,6 +1475,8 @@ var LEGACY_TYPE_LABELS = {
   '股息红利': 'd_dividend',
   '货物期货（不含实物交割）': 'd_futures',
   '其他不得抵扣非应税交易': 'd_other',
+  '暂无法判断归类（暂按仅计入分母）': 'd_pending',
+  '暂未确认归类（暂仅计入分母）': 'd_pending',
   '保险赔付（作为被保险人）': 'e_insurance',
   '接受捐赠': 'e_donation',
   '违约金（合同未履行且未发生应税交易）': 'e_penalty',
@@ -1481,7 +1491,7 @@ function typeDatalist() {
 }
 function matchType(q) {
   q = String(q || '').trim(); if (!q) return null;
-  if (LABEL2KEY[q] && !TYPE_MAP[LABEL2KEY[q]].legacy) return LABEL2KEY[q];
+  if (LABEL2KEY[q] && !TYPE_MAP[LABEL2KEY[q]].legacy && !TYPE_MAP[LABEL2KEY[q]].pending) return LABEL2KEY[q];
   if (LEGACY_TYPE_LABELS[q] && !TYPE_MAP[LEGACY_TYPE_LABELS[q]].legacy) return LEGACY_TYPE_LABELS[q];
   if (taxableHit(q)) return null;
   var hits = PICKABLE.filter(function (t) { return t.label.indexOf(q) >= 0 || (TYPE_KW[t.key] || '').indexOf(q) >= 0; });
@@ -1500,22 +1510,25 @@ function itemsHTML(e, opts) {
   var items = (e.items || []).filter(function (it) { return !opts.month || Number(it.month) === opts.month; });
   if (!items.length) return '<div class="items"><div class="empty small"><p>暂无。常见的有存款利息、财政补贴、股息红利、股权转让、保险赔付。</p></div></div>';
   return '<div class="items' + (opts.month ? ' fixed' : '') + '">' + items.map(function (it) {
-    var t = TYPE_MAP[it.type];
+    var pending = isPendingItem(it), t = pending ? null : TYPE_MAP[it.type];
     var ms = ''; for (var m = 1; m <= 12; m++) ms += '<option value="' + m + '"' + (Number(it.month) === m ? ' selected' : '') + (isLocked(m) && Number(it.month) !== m ? ' disabled' : '') + '>' + m + '月' + (isLocked(m) ? '（已复核）' : '') + '</option>';
     var lk = isLocked(Number(it.month)), dis = lk ? ' disabled' : '';
-    var badge = !t ? '<span class="badge b-F">未选类型</span>' : t.legacy ? '<span class="badge b-A6">! 应税交易</span>' :
+    var badge = pending ? '<span class="badge b-A6">待核实 · 仅分母</span>' : !t ? '<span class="badge b-F">未选类型</span>' : t.legacy ? '<span class="badge b-A6">! 应税交易</span>' :
       '<span class="badge b-' + t.cls + '">' + CLS_LABEL[t.cls] + '</span>';
-    var hint = t ? esc(t.hint) : '请先选择收入类型。列表里每一组都有“其他”兜底项，选兜底项须写判定理由。';
+    var hint = pending ? '已确认属于非应税交易，但具体类别待核实；暂仅计入分母，清算结果为暂定。' : t ? esc(t.hint) : '请先选择收入类型。若已确认属于非应税交易但具体类别待核实，可勾选下方状态。';
     var id = esc(it.id);
+    var pendingControl = pending || !t || t.cls === 'D' || t.cls === 'E'
+      ? '<label class="pending-check"><input id="ip-' + id + '" type="checkbox" data-pending' + (pending ? ' checked' : '') + dis + '> 分类待核实（已确认属于非应税交易）</label>'
+      : '';
     return '<div class="item" data-iid="' + id + '">' +
       (opts.month ? '' : '<label class="fl" for="im-' + id + '"><span>月份</span><select class="inp" id="im-' + id + '" data-if="month"' + dis + '>' + ms + '</select></label>') +
       '<div class="fl ty"><span><label for="it-' + id + '">收入类型</label>' + tip(TAXABLE_NOTE) + '</span><input class="inp tyin" id="it-' + id + '" data-if="typetext" list="tylist" autocomplete="off" value="' + esc(t ? t.label : '') + '" placeholder="输入关键词搜索，如：利息、补贴、分红"' + dis + '></div>' +
       '<label class="fl" for="ia-' + id + '"><span>金额（元）</span><input class="inp num" inputmode="decimal" id="ia-' + id + '" data-if="amount" value="' + cellText(it.amount) + '" placeholder="0.00" style="text-align:right"' + dis + '></label>' +
       (t && t.alt ? '<div class="fl"><span><label for="ix-' + id + '">转让收益（选填）</label>' + tip('金额栏按转让价款全额填写，用于正式计算。\n本栏填转让收益（转让价款减投资成本），结果页“口径敏感项目”列出按差额口径计算的比例和转出额，供与主管税务机关沟通参考，不影响正式结果。') + '</span><input class="inp num" inputmode="decimal" id="ix-' + id + '" data-if="altAmount" value="' + cellText(it.altAmount) + '" style="text-align:right"' + dis + '></div>'
         : '<div class="fl" aria-hidden="true"></div>') +
-      '<label class="fl note" for="in-' + id + '"><span>' + (t && t.needNote ? '判定理由（必填）' : '备注（选填）') + '</span><input class="inp" id="in-' + id + '" data-if="note"' + dis + ' value="' + esc(it.note) + '" placeholder="' + (t && t.needNote ? '说明为什么属于这一类' : '如：补贴文件名称、分红所属年度') + '"></label>' +
+      '<label class="fl note" for="in-' + id + '"><span>' + (pending || t && t.needNote ? '判定理由（必填）' : '备注（选填）') + '</span><input class="inp" id="in-' + id + '" data-if="note"' + dis + ' value="' + esc(it.note) + '" placeholder="' + (pending || t && t.needNote ? '说明非应税交易属性及待核实事项' : '如：补贴文件名称、分红所属年度') + '"></label>' +
       '<div class="fl act"><span>&nbsp;</span>' + (lk ? '<span class="muted small">已复核</span>' : '<button class="btn ghost" data-act="delitem" aria-label="删除这一笔">删除</button>') + '</div>' +
-      '<div class="hint">' + badge + '<span data-hint>' + hint + '</span></div></div>';
+      '<div class="hint">' + badge + '<span data-hint>' + hint + '</span>' + pendingControl + '</div></div>';
   }).join('') + '</div>' + typeDatalist();
 }
 
@@ -1787,7 +1800,7 @@ function step3(e) {
   var yPanel = annualPanel(e, c);
   var ltaPanel = showLta ? '<section class="panel"><h3>长期资产年度调整（选填）' + tip('依据财政部 税务总局公告2026年第15号第十四条，由长期资产台账计算本年五类不允许抵扣项目对应的进项税额，本工具不计算。填写后与清算调整一并显示申报栏次。') + '</h3>' +
     '<div class="row"><label for="f-lta">本年应转出的长期资产进项税额</label><input class="inp num" id="f-lta" inputmode="decimal" style="width:12em;text-align:right" value="' + cellText(e.lta) + '"><span class="muted small">元</span></div></section>' : '';
-  return '<div class="verdict"><div class="main ' + cls + '"><span class="muted">' + dir + '</span><span class="big">' + fmt(Math.abs(d)) + '<small>元</small></span>' +
+  return '<div class="verdict"><div class="main ' + cls + '">' + (c.provisional ? '<span class="badge b-A6">暂定结果：存在非应税交易分类待核实</span>' : '') + '<span class="muted">' + dir + '</span><span class="big">' + fmt(Math.abs(d)) + '<small>元</small></span>' +
     '<span class="muted small">全年分摊比例 ' + pct(c.R) + ' · 全年应转出 ' + fmt(c.Ttot) + ' 元 · 逐月已转出 ' + fmt(c.Tacc) + ' 元</span></div>' +
     '<div class="filing"><b>申报填写</b>' + filing + '</div></div>' +
     yPanel + (c.warnings.length ? hintsPanel(c, warns) : '') + ltaPanel +
@@ -1840,7 +1853,7 @@ main.addEventListener('click', function (ev) {
     var last = (e.items || []).slice(-1)[0], fm = Number(t.getAttribute('data-month')) || (last ? last.month : 12);
     if (yearLocked()) { toast('年度清算已登记，本年度数据不能修改'); return; }
     if (isLocked(fm)) { toast(fm + '月已复核，不能修改'); return; }
-    e.items = e.items || []; e.items.push({ id: uid('i'), month: fm, type: '', amount: '', note: '' });
+    e.items = e.items || []; e.items.push({ id: uid('i'), month: fm, type: '', pendingReview: false, amount: '', note: '' });
     save(e); render(); var lastEl = main.querySelectorAll('.item input[data-if="typetext"]'); if (lastEl.length) lastEl[lastEl.length - 1].focus();
   }
   else if (act === 'delitem' && e) {
@@ -1896,8 +1909,8 @@ main.addEventListener('input', function (ev) {
     var it = itemOf(el); if (!it || isLocked(Number(it.month))) return;
     if (el.dataset.if === 'typetext') {
       el.classList.remove('bad');
-      var hs = el.closest('.item').querySelector('[data-hint]'), tt = TYPE_MAP[it.type];
-      if (hs) hs.textContent = taxableHit(el.value) ? TAXABLE_NOTE : tt ? tt.hint : '请先选择收入类型。列表里每一组都有“其他”兜底项，选兜底项须写判定理由。';
+      var hs = el.closest('.item').querySelector('[data-hint]'), tt = isPendingItem(it) ? null : TYPE_MAP[it.type];
+      if (hs) hs.textContent = isPendingItem(it) ? '已确认属于非应税交易，但具体类别待核实；暂仅计入分母，清算结果为暂定。' : taxableHit(el.value) ? TAXABLE_NOTE : tt ? tt.hint : '请先选择确定的收入类型。若已确认属于非应税交易但具体类别待核实，可勾选下方状态。';
       return;
     }
     if (el.dataset.if === 'note') it.note = el.value;
@@ -1910,10 +1923,16 @@ main.addEventListener('change', function (ev) {
   if (el.id === 'upfile') { handleUpload(el.files); return; }
   if (el.id === 'mupfile') { handleMonthUpload(el.files && el.files[0]); return; }
   if (el.id === 'yfill') { S.yfill = el.checked; S.yConfirm = false; render(); var yf = $('#yfill'); if (yf) yf.focus(); return; }
-  if (yearLocked() && (el.dataset.bind || el.dataset.st || el.id === 'f-lta')) { toast('年度清算已登记，本年度数据不能修改'); render(); return; }
+  if (yearLocked() && (el.dataset.bind || el.dataset.st || el.id === 'f-lta' || el.hasAttribute('data-pending'))) { toast('年度清算已登记，本年度数据不能修改'); render(); return; }
   if (el.id === 'mfill') { S.mfill = el.checked; render(); var mfb = $('#mfill'); if (mfb) mfb.focus(); return; }
   if (el.dataset.st) { var sto = Object.assign({}, e.selfTest || {}); sto[el.dataset.st] = el.value; e.selfTest = sto; save(e); render(); var sb = document.querySelector('[data-st="' + el.dataset.st + '"][value="' + el.value + '"]'); if (sb) sb.focus(); return; }
   if (el.id === 'f-lta') { var lv = parseNum(el.value); if (Number.isNaN(lv)) { el.classList.add('bad'); return; } e.lta = lv; save(e); render(); return; }
+  if (el.matches('input[data-pending]')) {
+    var pi = itemOf(el); if (!pi || isLocked(Number(pi.month))) return;
+    pi.pendingReview = el.checked;
+    if (el.checked || pi.type === 'd_pending') pi.type = '';
+    save(e); render(); var pendingBox = document.getElementById('ip-' + pi.id); if (pendingBox) pendingBox.focus(); return;
+  }
   if (el.dataset.bind && (el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT')) {
     var k = el.dataset.bind;
     if (el.type === 'checkbox') e[k] = el.checked;
@@ -1927,7 +1946,7 @@ main.addEventListener('change', function (ev) {
     var ti = itemOf(el); if (!ti || isLocked(Number(ti.month))) return;
     var key = matchType(el.value);
     if (!key) { if (el.value.trim() && taxableHit(el.value)) { el.classList.add('bad'); toast('请从列表中选择收入类型。' + TAXABLE_NOTE); } else if (el.value.trim()) { el.classList.add('bad'); toast('没有找到唯一匹配的收入类型，请换个关键词或从列表中选择'); } else if (ti.type) { el.value = TYPE_MAP[ti.type].label; } return; }
-    ti.type = key; save(e); render();
+    ti.type = key; ti.pendingReview = false; save(e); render();
     var amt = document.getElementById('ia-' + ti.id); if (amt) amt.focus();
     return;
   }
@@ -1974,7 +1993,8 @@ function sheetData(e) {
     ['无法划分进项税额年度汇总清算表（' + S.year + '年度）'], [],
     ['纳税主体', e.name], ['纳税人识别号', e.taxId || ''], ['申报表', formOf(e, 12) === 'old' ? '旧表' : '新表'],
     ['计算期间', '1月至12月（全年）'],
-    ['非应税交易收入口径', '全部非应税交易收入计入分母；政策明确不得抵扣部分同时计入分子'], [],
+    ['非应税交易收入口径', '全部非应税交易收入计入分母；政策明确不得抵扣部分同时计入分子'],
+    ['结果状态', c.provisional ? '暂定：存在非应税交易具体类别待核实，暂仅计入分母' : '未标记为暂定（仍需核对提示）'], [],
     ['全年共用进项税额', c.I], ['分子：简易计税销售额＋免税销售额＋政策明确不得抵扣的非应税交易收入', c.numer], ['分母：全部销售额＋全部非应税交易收入', c.denom],
     ['全年分摊比例', c.R === null ? '' : Number((c.R).toFixed(6))], ['全年应转出', c.Ttot], ['逐月已转出合计', c.Tacc], ['清算调整数', d],
     ['其中：比例波动带来的差异', c.rateEffect], ['其中：逐月转出与公式差额', c.fillEffect], [],
@@ -2001,7 +2021,7 @@ function sheetData(e) {
     monthly.push([r.m + '月', r.cap === null ? '' : r.cap, r.I, r.T, r.ps || '', r.px || '', r.pn || '', r.gen, r.simple, r.exempt, r.nd, r.ok, r.R === null ? '不适用' : Number(r.R.toFixed(6)), r2(r.Tf), r.contrib === undefined ? '' : r2(r.contrib)]);
   });
   var items = [['月份', '类型', '公式处理', '金额', '转让收益', '备注 / 判定理由']];
-  (e.items || []).forEach(function (it) { var t = TYPE_MAP[it.type] || {}; items.push([it.month + '月', t.label || '', CLS_LABEL[t.cls] || '', num(it.amount), it.altAmount === '' || it.altAmount === undefined ? '' : num(it.altAmount), it.note || '']); });
+  (e.items || []).forEach(function (it) { var pending = isPendingItem(it), t = pending ? {} : TYPE_MAP[it.type] || {}; items.push([it.month + '月', pending ? '分类待核实' : t.label || '', pending ? '暂计入分母（暂定）' : CLS_LABEL[t.cls] || '', num(it.amount), it.altAmount === '' || it.altAmount === undefined ? '' : num(it.altAmount), it.note || '']); });
   var notes = [['级别', '内容']];
   c.warnings.forEach(function (w) { notes.push([{ block: '无法计算', warn: '请注意', info: '说明' }[w.lv], w.text]); });
   c.sensitive.forEach(function (s) { notes.push(['口径敏感', s.item.month + '月' + s.t.label + '：' + s.what + '，比例 ' + pct(s.R2) + '，全年应转出 ' + fmt(s.T2)]); });
