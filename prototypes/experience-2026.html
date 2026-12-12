@@ -634,7 +634,11 @@ function sampleEntity() {
   var gen = [520, 480, 560, 600, 610, 650, 700, 680, 640, 620, 660, 820];
   var ex = [430, 380, 410, 390, 420, 450, 520, 500, 470, 440, 460, 610];
   var I = [28.4, 25.1, 27.3, 29.2, 30.6, 31.0, 33.5, 32.2, 30.1, 29.4, 31.3, 36.8];
-  for (var m = 1; m <= 12; m++) e.months[m] = { I: r2(I[m - 1] * W * 0.1), T: '', gen: gen[m - 1] * W, simple: 12 * W, exempt: ex[m - 1] * W };
+  // Keep the synthetic total credited input above the shared portion.
+  for (var m = 1; m <= 12; m++) {
+    var common = r2(I[m - 1] * W * 0.1);
+    e.months[m] = { cap: r2(common * 2), I: common, T: '', gen: gen[m - 1] * W, simple: 12 * W, exempt: ex[m - 1] * W };
+  }
   e.items = [
     { id: uid('i'), month: 3, type: 'a6_interest', amount: 18000, note: '' },
     { id: uid('i'), month: 6, type: 'a6_interest', amount: 18000, note: '' },
@@ -646,6 +650,19 @@ function sampleEntity() {
   for (m = 1; m <= 11; m++) { var r = monthRow(e, m); e.months[m].T = r2(r.Tf); }
   e.months[12].T = r2(monthRow(e, 12).Tf * 0.6);
   return e;
+}
+function fillSampleCaps(e) {
+  if (!e || e.sample !== true) return false;
+  var changed = false;
+  Object.keys(e.months || {}).forEach(function (m) {
+    var d = e.months[m];
+    if (!d || (d.cap !== undefined && d.cap !== null && d.cap !== '') || d.I === undefined || d.I === null || d.I === '') return;
+    var common = Number(d.I);
+    if (!isFinite(common)) return;
+    d.cap = r2(common * 2);
+    changed = true;
+  });
+  return changed;
 }
 
 /* ===== 存储 ===== */
@@ -715,7 +732,12 @@ function startLocal() {
   S.mode = 'local';
   try { var st = JSON.parse(localStorage.getItem(LS_KEY + '-settings') || 'null'); if (st) S.settings = st; } catch (err) {}
   var data = lsLoad();
-  if (data && Object.keys(data).length) S.entities = data;
+  if (data && Object.keys(data).length) {
+    S.entities = data;
+    var changed = false;
+    Object.keys(data).forEach(function (id) { if (fillSampleCaps(data[id])) changed = true; });
+    if (changed) lsSave();
+  }
   else { var e = sampleEntity(); S.entities[e.id] = e; lsSave(); }
   render();
 }

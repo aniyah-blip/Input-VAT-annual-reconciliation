@@ -769,6 +769,22 @@ function normalize(raw) {
   YEAR_KEYS.concat(['year']).forEach(function (k) { delete raw[k]; });
   return raw;
 }
+function fillSampleCaps(raw) {
+  if (!raw || raw.sample !== true) return false;
+  var changed = false;
+  Object.keys(raw.years || {}).forEach(function (y) {
+    var months = (raw.years[y] || {}).months || {};
+    Object.keys(months).forEach(function (m) {
+      var d = months[m];
+      if (!d || (d.cap !== undefined && d.cap !== null && d.cap !== '') || d.I === undefined || d.I === null || d.I === '') return;
+      var common = Number(d.I);
+      if (!isFinite(common)) return;
+      d.cap = r2(common * 2);
+      changed = true;
+    });
+  });
+  return changed;
+}
 function yearData(raw, y) {
   y = y || S.year;
   raw.years = raw.years || {};
@@ -813,7 +829,11 @@ function sampleEntity() {
   var gen = [520, 480, 560, 600, 610, 650, 700, 680, 640, 620, 660, 820];
   var ex = [430, 380, 410, 390, 420, 450, 520, 500, 470, 440, 460, 610];
   var I = [28.4, 25.1, 27.3, 29.2, 30.6, 31.0, 33.5, 32.2, 30.1, 29.4, 31.3, 36.8];
-  for (var m = 1; m <= 12; m++) e.months[m] = { I: r2(I[m - 1] * W * 0.1), T: '', gen: gen[m - 1] * W, simple: 12 * W, exempt: ex[m - 1] * W };
+  // Keep the synthetic total credited input above the shared portion.
+  for (var m = 1; m <= 12; m++) {
+    var common = r2(I[m - 1] * W * 0.1);
+    e.months[m] = { cap: r2(common * 2), I: common, T: '', gen: gen[m - 1] * W, simple: 12 * W, exempt: ex[m - 1] * W };
+  }
   e.items = [
     { id: uid('i'), month: 3, type: 'a6_interest', amount: 18000, note: '' },
     { id: uid('i'), month: 6, type: 'a6_interest', amount: 18000, note: '' },
@@ -926,7 +946,11 @@ function initStore() {
       var seen = {};
       snap.docs.forEach(function (d) {
         seen[d.id] = true;
-        if (!S.pending[d.id]) S.entities[d.id] = normalize(clone(d.data()));
+        if (!S.pending[d.id]) {
+          var entity = normalize(clone(d.data()));
+          fillSampleCaps(entity);
+          S.entities[d.id] = entity;
+        }
       });
       Object.keys(S.entities).forEach(function (id) { if (!seen[id] && !S.pending[id]) delete S.entities[id]; });
       if (S.view === 'entity' && !S.entities[S.cur]) { S.view = 'list'; S.cur = null; }
@@ -948,7 +972,15 @@ function startLocal() {
   try { var st = JSON.parse(localStorage.getItem(LS_KEY + '-settings') || 'null'); if (st) S.settings = normSettings(st); } catch (err) {}
   try { var lg = JSON.parse(localStorage.getItem(LS_KEY + '-ledgers') || 'null'); if (lg) S.ledgers = lg; } catch (err) {}
   var data = lsLoad();
-  if (data && Object.keys(data).length) { S.entities = data; Object.keys(data).forEach(function (k) { normalize(data[k]); }); }
+  if (data && Object.keys(data).length) {
+    S.entities = data;
+    var changed = false;
+    Object.keys(data).forEach(function (k) {
+      normalize(data[k]);
+      if (fillSampleCaps(data[k])) changed = true;
+    });
+    if (changed) lsSave();
+  }
   else { var e = sampleEntity(); S.entities[e.id] = e; lsSave(); }
   render();
 }
