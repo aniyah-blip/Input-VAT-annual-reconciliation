@@ -205,7 +205,6 @@ details.fold:not([open]) { gap: 0; }
 .warn-count .cnt-block { color: var(--crit); }
 .warn-count .cnt-warn { color: var(--warn); }
 .warn-count .cnt-info { color: var(--muted); font-weight: 500; }
-input.tyin.bad { border-color: var(--crit); background: var(--crit-bg); }
 .chain { display: grid; gap: 0; }
 .chain > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line); align-items: baseline; }
 .chain > div:last-child { border-bottom: 0; }
@@ -282,27 +281,27 @@ textarea.copybox { width: 100%; min-height: 120px; font-family: var(--f-num); fo
 var INCOME_TYPES = [
   // cls: D = 政策明确不得抵扣的非应税交易（分子+分母）; E = 其他非应税交易（仅分母）;
   //      F = 不计入公式; S = 应计入销售额
-  { key: 'd_abroad',   cls: 'D',  label: '销售货物、服务、无形资产、不动产不属于增值税法第四条在境内发生应税交易所列情形', hint: '按销售全额填写。25号公告第二条第（一）项。' },
+  { key: 'd_abroad',   cls: 'D',  label: '境外交易（不属于境内应税交易）', hint: '销售货物、服务、无形资产、不动产不属于增值税法第四条所列在境内发生应税交易的情形。按销售全额填写。25号公告第二条第（一）项。' },
   { key: 'd_equity',   cls: 'D',  label: '有偿转让股权（不含有价证券）', hint: '默认按转让价款全额填写；可在“转让收益”栏填写转让收益，结果页给出差额口径对照。25号公告第二条第（二）项。', alt: true },
-  { key: 'd_dividend', cls: 'D',  label: '持有股权（不含有价证券）取得的股息红利；持有股份公司普通股（含有价证券）取得的股息红利', hint: '权益法确认的投资收益不填这里。25号公告第二条第（三）项。' },
-  { key: 'd_futures',  cls: 'D',  label: '货物期货交易（不含实物交割环节）', hint: '按平仓盈亏填写，不按合约成交额；亏损填负数，当月按0计入。25号公告第二条第（四）项。', floor0: true },
-  { key: 'd_other',    cls: 'D',  label: '其他符合实施条例第二十二条规定的不得抵扣非应税交易', hint: '须在备注中写明判定理由。', needNote: true },
-  { key: 'd_pending',  cls: 'E',  label: '暂无法判断归类（暂按仅计入分母）', hint: '尚不能确认是否属于政策明确不得抵扣的非应税交易时选用。暂仅计入分母；确认后请改选正确类型。', needNote: true, pending: true },
-  { key: 'e_insurance',cls: 'E',  label: '作为被保险人获得保险赔付', hint: '25号公告第一条第（一）项。' },
-  { key: 'e_donation', cls: 'E',  label: '接受货币性资产或者非货币性资产捐赠', hint: '非货币性资产按公允价值填写。25号公告第一条第（二）项。' },
-  { key: 'e_penalty',  cls: 'E',  label: '因合同未履行且未发生应税交易而取得违约金等收入', hint: '合同履行中或履行后收取的违约金，通常应作为价款计入销售额，不填这里。25号公告第一条第（三）项。' },
+  { key: 'd_dividend', cls: 'D',  label: '股息红利', hint: '包括持有股权（不含有价证券）取得的股息红利，以及持有股份公司普通股（含有价证券）取得的股息红利。权益法确认的投资收益不填这里。25号公告第二条第（三）项。' },
+  { key: 'd_futures',  cls: 'D',  label: '货物期货交易（不含实物交割）', hint: '按平仓盈亏填写，不按合约成交额；亏损填负数，当月按0计入。25号公告第二条第（四）项。', floor0: true },
+  { key: 'd_other',    cls: 'D',  label: '其他依法不得抵扣的非应税交易', hint: '其他符合实施条例第二十二条规定的不得抵扣非应税交易。须在备注中写明判定理由。', needNote: true },
+  { key: 'd_pending',  cls: 'E',  label: '暂未确认归类（暂仅计入分母）', hint: '尚不能确认是否属于政策明确不得抵扣的非应税交易时选用。暂仅计入分母；确认后请改选正确类型。', needNote: true, pending: true },
+  { key: 'e_insurance',cls: 'E',  label: '被保险人取得保险赔付', hint: '作为被保险人获得保险赔付。25号公告第一条第（一）项。' },
+  { key: 'e_donation', cls: 'E',  label: '接受捐赠', hint: '接受货币性资产或者非货币性资产捐赠；非货币性资产按公允价值填写。25号公告第一条第（二）项。' },
+  { key: 'e_penalty',  cls: 'E',  label: '未履约、未发生应税交易取得的违约金', hint: '因合同未履行且未发生应税交易而取得违约金等收入。合同履行中或履行后收取的违约金，通常应作为价款计入销售额，不填这里。25号公告第一条第（三）项。' },
   { key: 'e_free_service', cls: 'E', label: '无偿提供服务（不含无偿转让金融商品）', hint: '25号公告第一条第（四）项。' },
-  { key: 'e_receivable',cls:'E',  label: '转让因自身发生应税交易取得的与之相关的应收账款等债权（不含有价证券）', hint: '不含有价证券，不含保理等二次转让。25号公告第一条第（五）项。' },
-  { key: 'e_subsidy',  cls: 'E',  label: '按照有关政策规定取得，且与其销售货物、服务、无形资产、不动产的收入或者数量不直接挂钩的财政补贴', hint: '与销售收入或者数量直接挂钩的补贴应计入销售额，请选“与销售挂钩的补贴”。25号公告第一条第（六）项。' },
+  { key: 'e_receivable',cls:'E',  label: '转让自身应税交易形成的应收账款等债权', hint: '转让因自身发生应税交易取得的与之相关的应收账款等债权（不含有价证券）；不含保理等二次转让。25号公告第一条第（五）项。' },
+  { key: 'e_subsidy',  cls: 'E',  label: '与销售收入或数量不挂钩的财政补贴', hint: '按照有关政策规定取得，且与其销售货物、服务、无形资产、不动产的收入或者数量不直接挂钩的财政补贴。与销售收入或者数量直接挂钩的补贴应计入销售额，请选“与销售挂钩的补贴”。25号公告第一条第（六）项。' },
   { key: 'e_other',    cls: 'E',  label: '其他非应税交易', hint: '须在备注中写明判定理由。', needNote: true },
-  { key: 'a6_interest',cls: 'E',  label: '取得存款利息收入', hint: '增值税法第六条第（四）项；计入分母，不计入分子。' },
+  { key: 'a6_interest',cls: 'E',  label: '存款利息收入', hint: '取得存款利息收入。增值税法第六条第（四）项；计入分母，不计入分子。' },
   { key: 'a6_fee',     cls: 'E',  label: '收取行政事业性收费、政府性基金', hint: '增值税法第六条第（二）项；计入分母，不计入分子。代收代付的请选“代收代付款项”。' },
-  { key: 'a6_comp',    cls: 'E',  label: '依照法律规定被征收、征用而取得补偿', hint: '增值税法第六条第（三）项；计入分母，不计入分子。' },
+  { key: 'a6_comp',    cls: 'E',  label: '被征收、征用取得的补偿', hint: '依照法律规定被征收、征用而取得补偿。增值税法第六条第（三）项；计入分母，不计入分子。' },
   { key: 'f_agent',    cls: 'F',  label: '代收代付款项', hint: '代收的政府性基金、行政事业性收费等，不是本企业收入，不计入公式。' },
   { key: 'f_equity_method', cls: 'F', label: '权益法确认的投资收益', hint: '不是股息分配，不计入公式。' },
-  { key: 'f_other',    cls: 'F',  label: '其他不计入的款项（往来款等）', hint: '不计入公式。' },
+  { key: 'f_other',    cls: 'F',  label: '其他不计入公式的款项', hint: '如往来款、暂收款等非收入款项；不计入公式。' },
   { key: 's_subsidy',  cls: 'S',  label: '与销售挂钩的补贴', hint: '属于应税销售额的一部分，应计入月度数据表的销售额，在此不重复计算。' },
-  { key: 's_other',    cls: 'S',  label: '其他应计入销售额的款项', hint: '如履约过程中收取的违约金、价外收取的各类费用、视同应税交易。应计入月度数据表的销售额，在此不重复计算。' }
+  { key: 's_other',    cls: 'S',  label: '其他应计入销售额的款项', hint: '如履约过程中收取的违约金、价外收取的各类费用、视同应税交易；应计入月度数据表的销售额，在此不重复计算。' }
 ];
 var TYPE_MAP = {};
 INCOME_TYPES.forEach(function (t) { TYPE_MAP[t.key] = t; });
@@ -917,45 +916,18 @@ function step2(e) {
     '<div class="spread"><button class="btn" data-act="step" data-step="1">← 上一步</button><button class="btn primary" data-act="step" data-step="3">一键清算 →</button></div>';
 }
 
-var TYPE_KW = {
-  d_abroad: '境外 转口贸易 离岸', d_equity: '股权转让 有价证券 股票 处置股权', d_dividend: '分红 股利 投资收益 普通股', d_futures: '期货 平仓 实物交割',
-  d_other: '其他', d_pending: '待定 不确定 拿不准', e_insurance: '理赔 赔款 保险', e_donation: '捐赠 受赠 赠与', e_penalty: '违约金 赔偿 解约',
-  e_free_service: '无偿服务 无偿提供服务', e_receivable: '应收账款 债权转让', e_subsidy: '补贴 补助 政府 稳岗 奖励', e_other: '其他', a6_interest: '利息 存款 银行',
-  a6_fee: '行政事业性收费 政府性基金', a6_comp: '拆迁 征收 征用 补偿', f_agent: '代收 代付 代垫', f_equity_method: '权益法 投资收益',
-  f_other: '往来款 暂收', s_subsidy: '销售挂钩 补贴', s_other: '价外费用 视同销售 违约金 延期付款'
-};
-var GROUP_SHORT = { D: '明确不得抵扣 · 分子+分母', E: '其他非应税交易 · 仅分母', A6: '其他非应税交易 · 仅分母', F: '不计入', S: '应税交易 · 计入销售额' };
-var LABEL2KEY = {}; INCOME_TYPES.forEach(function (t) { LABEL2KEY[t.label] = t.key; });
-var LEGACY_TYPE_LABELS = {
-  '境外交易销售额（如转口贸易）': 'd_abroad',
-  '有偿转让股权（不含上市股票）': 'd_equity',
-  '股息红利': 'd_dividend',
-  '货物期货（不含实物交割）': 'd_futures',
-  '其他不得抵扣非应税交易': 'd_other',
-  '保险赔付（作为被保险人）': 'e_insurance',
-  '接受捐赠': 'e_donation',
-  '违约金（合同未履行且未发生应税交易）': 'e_penalty',
-  '转让自身应税交易形成的应收账款': 'e_receivable',
-  '财政补贴（与销售收入或数量不挂钩）': 'e_subsidy',
-  '存款利息': 'a6_interest',
-  '自行收取的行政事业性收费、政府性基金': 'a6_fee',
-  '依法被征收、征用取得的补偿': 'a6_comp'
-};
-function typeDatalist() {
-  return '<datalist id="tylist">' + INCOME_TYPES.map(function (t) { return '<option value="' + esc(t.label) + '" label="' + esc(GROUP_SHORT[t.cls] + '　' + (TYPE_KW[t.key] || '')) + '"></option>'; }).join('') + '</datalist>';
-}
-function matchType(q) {
-  q = String(q || '').trim(); if (!q) return null;
-  if (LABEL2KEY[q]) return LABEL2KEY[q];
-  if (LEGACY_TYPE_LABELS[q]) return LEGACY_TYPE_LABELS[q];
-  var hits = INCOME_TYPES.filter(function (t) { return t.label.indexOf(q) >= 0 || (TYPE_KW[t.key] || '').indexOf(q) >= 0; });
-  return hits.length === 1 ? hits[0].key : null;
-}
 function typeOptions(sel) {
-  var groups = [['D', '政策明确不得抵扣的非应税交易（计入分子和分母）'], ['E', '其他非应税交易（仅计入分母）'], ['F', '不属于交易的款项（不计入）'], ['S', '应税交易（应计入月度数据表的销售额，在此不重复计算）']];
+  var groups = [
+    ['明确不得抵扣 · 分子和分母', ['d_abroad', 'd_equity', 'd_dividend', 'd_futures', 'd_other']],
+    ['增值税法第六条（二）至（四）项 · 仅计入分母', ['a6_interest', 'a6_fee', 'a6_comp']],
+    ['其他非应税交易 · 仅计入分母', ['d_pending', 'e_insurance', 'e_donation', 'e_penalty', 'e_free_service', 'e_receivable', 'e_subsidy', 'e_other']],
+    ['不计入清算公式', ['f_agent', 'f_equity_method', 'f_other']],
+    ['已计入销售额 · 不重复录入', ['s_subsidy', 's_other']]
+  ];
   return groups.map(function (g) {
-    return '<optgroup label="' + g[1] + '">' + INCOME_TYPES.filter(function (t) { return t.cls === g[0]; }).map(function (t) {
-      return '<option value="' + t.key + '"' + (t.key === sel ? ' selected' : '') + '>' + t.label + '</option>';
+    return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (key) {
+      var t = TYPE_MAP[key];
+      return '<option value="' + t.key + '"' + (t.key === sel ? ' selected' : '') + '>' + esc(t.label) + '</option>';
     }).join('') + '</optgroup>';
   }).join('');
 }
@@ -967,18 +939,18 @@ function itemsHTML(e) {
     var ms = ''; for (var m = 1; m <= 12; m++) ms += '<option value="' + m + '"' + (Number(it.month) === m ? ' selected' : '') + '>' + m + '月</option>';
     var badge = !t ? '<span class="badge b-F">未选类型</span>' :
       '<span class="badge b-' + t.cls + '">' + CLS_LABEL[t.cls] + '</span>';
-    var hint = t ? esc(t.hint) : '请先选择收入类型。列表里每一组都有“其他”兜底项，选兜底项须写判定理由。';
+    var hint = t ? esc(t.hint) : '请选择收入类型；无法确认归类时，可暂选“暂未确认归类”，并填写判定理由。';
     var id = esc(it.id);
     return '<div class="item" data-iid="' + id + '">' +
       '<label class="fl" for="im-' + id + '"><span>月份</span><select class="inp" id="im-' + id + '" data-if="month">' + ms + '</select></label>' +
-      '<label class="fl ty" for="it-' + id + '"><span>收入类型</span><input class="inp tyin" id="it-' + id + '" data-if="typetext" list="tylist" autocomplete="off" value="' + esc(t ? t.label : '') + '" placeholder="输入关键词搜索，如：利息、补贴、分红"></label>' +
+      '<label class="fl ty" for="it-' + id + '"><span>收入类型</span><select class="inp tyin" id="it-' + id + '" data-if="type"><option value="" disabled' + (t ? '' : ' selected') + '>请选择收入类型</option>' + typeOptions(it.type) + '</select></label>' +
       '<label class="fl" for="ia-' + id + '"><span>金额（元）</span><input class="inp num" inputmode="decimal" id="ia-' + id + '" data-if="amount" value="' + cellText(it.amount) + '" placeholder="0.00" style="text-align:right"></label>' +
       (t && t.alt ? '<div class="fl"><span><label for="ix-' + id + '">转让收益（选填）</label>' + tip('金额栏按转让价款全额填写，用于正式计算。\n本栏填转让收益（转让价款减投资成本），结果页“口径敏感项目”列出按差额口径计算的比例和转出额，供与主管税务机关沟通参考，不影响正式结果。') + '</span><input class="inp num" inputmode="decimal" id="ix-' + id + '" data-if="altAmount" value="' + cellText(it.altAmount) + '" style="text-align:right"></div>'
         : '<div class="fl" aria-hidden="true"></div>') +
       '<label class="fl note" for="in-' + id + '"><span>' + (t && t.needNote ? '判定理由（必填）' : '备注（选填）') + '</span><input class="inp" id="in-' + id + '" data-if="note" value="' + esc(it.note) + '" placeholder="' + (t && t.needNote ? '说明为什么属于这一类' : '如：补贴文件名称、分红所属年度') + '"></label>' +
       '<div class="fl act"><span>&nbsp;</span><button class="btn ghost" data-act="delitem" aria-label="删除这一笔">删除</button></div>' +
       '<div class="hint">' + badge + '<span>' + hint + '</span></div></div>';
-  }).join('') + '</div>' + typeDatalist();
+  }).join('') + '</div>';
 }
 
 function srcState(d, f) {
@@ -1243,7 +1215,7 @@ main.addEventListener('click', function (ev) {
   else if (act === 'additem' && e) {
     var last = (e.items || []).slice(-1)[0];
     e.items = e.items || []; e.items.push({ id: uid('i'), month: last ? last.month : 12, type: '', amount: '', note: '' });
-    save(e); render(); var lastEl = main.querySelectorAll('.item input[data-if="typetext"]'); if (lastEl.length) lastEl[lastEl.length - 1].focus();
+    save(e); render(); var lastEl = main.querySelectorAll('.item select[data-if="type"]'); if (lastEl.length) lastEl[lastEl.length - 1].focus();
   }
   else if (act === 'delitem' && e) {
     var id = t.closest('[data-iid]').getAttribute('data-iid');
@@ -1280,7 +1252,6 @@ main.addEventListener('input', function (ev) {
   if (el.dataset.bind && el.type !== 'checkbox' && el.type !== 'radio' && el.tagName !== 'SELECT') { e[el.dataset.bind] = el.value; save(e); return; }
   if (el.dataset.if && el.tagName === 'INPUT') {
     var it = itemOf(el); if (!it) return;
-    if (el.dataset.if === 'typetext') { el.classList.remove('bad'); return; }
     if (el.dataset.if === 'note') it.note = el.value;
     else { var nv = parseNum(el.value); el.classList.toggle('bad', Number.isNaN(nv)); if (Number.isNaN(nv)) return; it[el.dataset.if] = nv; }
     save(e); refreshGrid();
@@ -1300,14 +1271,6 @@ main.addEventListener('change', function (ev) {
     if (k === 'mixEnd' && e.mixEnd < e.mixStart) e.mixStart = e.mixEnd;
     save(e); render(); var back = document.getElementById(el.id); if (back) back.focus(); return;
   }
-  if (el.dataset.if === 'typetext') {
-    var ti = itemOf(el); if (!ti) return;
-    var key = matchType(el.value);
-    if (!key) { if (el.value.trim()) { el.classList.add('bad'); toast('没有找到唯一匹配的收入类型，请换个关键词或从列表中选择'); } else if (ti.type) { el.value = TYPE_MAP[ti.type].label; } return; }
-    ti.type = key; save(e); render();
-    var amt = document.getElementById('ia-' + ti.id); if (amt) amt.focus();
-    return;
-  }
   if (el.dataset.if && el.tagName === 'SELECT') {
     var it = itemOf(el); if (!it) return;
     it[el.dataset.if] = el.dataset.if === 'month' ? Number(el.value) : el.value;
@@ -1316,7 +1279,7 @@ main.addEventListener('change', function (ev) {
 });
 main.addEventListener('focusout', function (ev) {
   var el = ev.target;
-  if ((el.matches('input.cell') || (el.dataset.if && el.dataset.if !== 'note' && el.dataset.if !== 'typetext' && el.tagName === 'INPUT')) && !el.classList.contains('bad')) {
+  if ((el.matches('input.cell') || (el.dataset.if && el.dataset.if !== 'note' && el.tagName === 'INPUT')) && !el.classList.contains('bad')) {
     var v = parseNum(el.value); if (v !== '' && !Number.isNaN(v)) el.value = fmt(v);
   }
 });
