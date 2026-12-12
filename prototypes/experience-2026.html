@@ -1,0 +1,1394 @@
+<title>无法划分进项税额年度清算 · 体验版</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600&display=swap">
+<style>
+/* 布局：上方主体总览 → 单个主体三步（基本信息 / 全年数据 / 清算结果），底部常驻口径说明。台账式表格，数字等宽对齐。 */
+:root {
+  --paper: #f3f5f4;
+  --surface: #ffffff;
+  --sunk: #eaeeed;
+  --ink: #17232a;
+  --muted: #5a6970;
+  --line: #d3dbda;
+  --accent: #0e5a6b;
+  --accent-ink: #ffffff;
+  --accent-soft: #e1eef0;
+  --warn: #8a5300; --warn-bg: #fbefd8;
+  --crit: #9e2b25; --crit-bg: #f7e1de;
+  --ok: #2a6a3c; --ok-bg: #e0f0e4;
+  --focus: #1f7f95;
+  --f-display: "Noto Serif SC", "Songti SC", "STSong", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1517; --surface: #162024; --sunk: #1c282d; --ink: #e2eaec; --muted: #94a5ab; --line: #2b383d;
+    --accent: #63b4c6; --accent-ink: #0b1a1e; --accent-soft: #173339;
+    --warn: #e6ad55; --warn-bg: #362a13; --crit: #ef8f86; --crit-bg: #3c1d1b; --ok: #82c798; --ok-bg: #173022;
+    --focus: #7fcadb; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f1517; --surface: #162024; --sunk: #1c282d; --ink: #e2eaec; --muted: #94a5ab; --line: #2b383d;
+  --accent: #63b4c6; --accent-ink: #0b1a1e; --accent-soft: #173339;
+  --warn: #e6ad55; --warn-bg: #362a13; --crit: #ef8f86; --crit-bg: #3c1d1b; --ok: #82c798; --ok-bg: #173022;
+  --focus: #7fcadb; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.6; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; display: grid; gap: 20px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1 { font-family: var(--f-display); font-size: 1.55rem; font-weight: 600; letter-spacing: .02em; }
+h2 { font-size: 1.1rem; font-weight: 700; }
+h3 { font-size: .95rem; font-weight: 700; }
+p { margin: 0; }
+.num, input.cell, .mono { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: .82rem; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* 顶部 */
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+.top .sub { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.trial { font-family: var(--f-body); font-size: .8rem; font-weight: 500; vertical-align: middle; padding: 2px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); margin-left: 6px; letter-spacing: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .78rem; background: var(--sunk); color: var(--muted); white-space: nowrap; }
+.chip.accent { background: var(--accent-soft); color: var(--accent); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* 按钮 */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.08); color: var(--accent-ink); }
+.btn.danger { color: var(--crit); }
+.btn.danger:hover { border-color: var(--crit); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); padding-inline: 8px; }
+.btn.ghost:hover { color: var(--accent); }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.spread { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+
+/* 面板 */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; display: grid; gap: 14px; min-width: 0; }
+.steps-intro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.steps-intro > div { padding: 14px 18px; border-left: 1px solid var(--line); display: grid; gap: 4px; align-content: start; }
+.steps-intro > div:first-child { border-left: 0; }
+.sl { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; color: var(--muted); font-size: .82rem; }
+.sl li { position: relative; padding-left: 12px; }
+.sl li::before { content: ""; position: absolute; left: 0; top: .72em; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.steps-intro .k { font-family: var(--f-num); color: var(--accent); font-size: .8rem; }
+@media (max-width: 720px) { .steps-intro { grid-template-columns: 1fr; } .steps-intro > div { border-left: 0; border-top: 1px solid var(--line); } .steps-intro > div:first-child { border-top: 0; } }
+
+/* 表格 */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { background: var(--sunk); font-weight: 500; font-size: .82rem; color: var(--muted); position: sticky; top: 0; }
+th.r, td.r { text-align: right; }
+tbody tr:last-child td { border-bottom: 0; }
+tfoot td { background: var(--sunk); font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+.list-tbl tbody tr { cursor: pointer; }
+.list-tbl tbody tr:hover td { background: var(--accent-soft); }
+.tip { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 4px; border-radius: 50%; border: 1px solid currentColor; color: var(--muted); font: 500 .66rem/1 var(--f-num); cursor: help; position: relative; vertical-align: 1px; }
+.tip:hover, .tip:focus-visible { color: var(--accent); }
+.tip.l:hover::after, .tip.l:focus::after { right: auto; left: -6px; }
+.tip:hover::after, .tip:focus::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: -6px; width: max-content; max-width: 300px; white-space: pre-line; text-align: left; background: var(--ink); color: var(--paper); padding: 7px 10px; border-radius: 6px; font: 400 .78rem/1.5 var(--f-body); z-index: 30; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.entry-way { display: inline-flex; align-items: center; gap: 2px; font-weight: 500; }
+.grid-tbl thead th { overflow: visible; }
+.colhint { display: block; font-size: .72rem; font-weight: 400; color: var(--muted); line-height: 1.35; margin-top: 2px; max-width: 13em; }
+
+/* 月度表 */
+.grid-tbl { width: max-content; min-width: 100%; }
+.grid-tbl thead th { white-space: nowrap; }
+.cellwrap { display: flex; align-items: center; gap: 4px; }
+.tip.flag { color: var(--accent-ink); background: var(--crit); border-color: var(--crit); font-weight: 700; flex: none; }
+.tip.flag:hover, .tip.flag:focus-visible { color: var(--accent-ink); }
+.tip.flag.warn { background: var(--warn); border-color: var(--warn); }
+.tip.up:hover::after, .tip.up:focus::after { top: auto; bottom: calc(100% + 6px); }
+.grid-tbl td { padding: 3px 6px; vertical-align: middle; }
+.grid-tbl thead th { text-align: center; vertical-align: middle; line-height: 1.4; padding: 9px 8px; }
+.chip-btn { padding: 0 0 0 6px; font-size: inherit; color: var(--accent); font-weight: 500; }
+.dl-edit { gap: 6px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); padding: 2px 4px 2px 10px; }
+.dl-edit input { border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; background: var(--surface); font-size: .8rem; }
+.dl-edit .btn { padding: 2px 6px; font-size: .78rem; }
+.grid-tbl td.m { font-weight: 500; white-space: nowrap; padding-left: 12px; }
+input.cell { width: 9.5em; min-width: 0; text-align: right; border: 1px solid transparent; background: transparent; padding: 5px 6px; border-radius: 4px; }
+input.cell:hover { border-color: var(--line); }
+input.cell:focus { border-color: var(--focus); background: var(--surface); outline: none; box-shadow: 0 0 0 2px var(--accent-soft); }
+input.cell.bad { border-color: var(--crit); background: var(--crit-bg); }
+td.derived { color: var(--muted); text-align: right; white-space: nowrap; min-width: 7.5em; padding-inline: 12px; font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+tr.out td { opacity: .5; }
+tr.out td.m::after { content: "非混营"; font-size: .7rem; margin-left: 6px; color: var(--muted); }
+input.cell.auto { box-shadow: inset 3px 0 0 var(--accent); }
+input.cell.edited { box-shadow: inset 3px 0 0 var(--warn); }
+input.cell.over { border-color: var(--crit); background: var(--crit-bg); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg { display: inline-block; width: 3px; height: 14px; }
+.lg.auto { background: var(--accent); } .lg.edited { background: var(--warn); }
+.up-panel { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: var(--r); background: var(--accent-soft); }
+.up-panel table { min-width: 860px; }
+.up-panel td.chg { background: var(--warn-bg); color: var(--warn); }
+.up-panel tr.err td { color: var(--muted); }
+.edit-col { background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+
+/* 表单 */
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field > label, .field > .lbl { font-weight: 500; font-size: .88rem; }
+.field .help { font-size: .8rem; color: var(--muted); }
+.inp { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.inp:focus { border-color: var(--focus); outline: none; box-shadow: 0 0 0 2px var(--accent-soft); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.seg label { padding: 6px 14px; cursor: pointer; border-left: 1px solid var(--line); }
+.seg label:first-child { border-left: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.check { display: flex; gap: 8px; align-items: flex-start; }
+.check input { margin-top: 4px; }
+
+/* 主体页头与步骤 */
+.crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stepper { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--line); }
+.stepper button { border: 0; background: none; padding: 10px 16px; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px; font-weight: 500; display: inline-flex; gap: 8px; align-items: center; }
+.stepper button .k { font-family: var(--f-num); font-size: .78rem; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--sunk); }
+.stepper button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.stepper button[aria-selected="true"] .k { background: var(--accent); color: var(--accent-ink); }
+
+/* 非应税收入明细 */
+.items { display: grid; gap: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.item { display: grid; grid-template-columns: 6em minmax(14em, 2.2fr) minmax(8em, 1fr) minmax(8em, 1fr) minmax(10em, 1.6fr) auto; gap: 8px 10px; align-items: end; padding: 12px; border-top: 1px solid var(--line); }
+.fl { display: grid; gap: 3px; min-width: 0; }
+.fl > span:first-child { font-size: .74rem; color: var(--muted); }
+.fl .na { padding: 6px 0; }
+.item:first-child { border-top: 0; }
+.item .hint { grid-column: 2 / -1; font-size: .78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.item .inp { padding: 5px 8px; }
+.item .alt[hidden] { display: none; }
+@media (max-width: 860px) {
+    .item { grid-template-columns: 1fr 1fr; }
+  .item > .ty, .item > .note, .item .hint { grid-column: 1 / -1; }
+  .item > .act { grid-column: 2; justify-self: end; }
+}
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .74rem; font-weight: 500; white-space: nowrap; }
+.b-D { background: var(--crit-bg); color: var(--crit); }
+.b-E { background: var(--ok-bg); color: var(--ok); }
+.b-A6 { background: var(--warn-bg); color: var(--warn); }
+.b-F, .b-S { background: var(--sunk); color: var(--muted); }
+.empty { padding: 28px 20px; text-align: center; color: var(--muted); display: grid; gap: 10px; justify-items: center; }
+
+/* 结果 */
+.verdict { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.verdict .main { padding: 22px 24px; display: grid; gap: 8px; border-right: 1px solid var(--line); }
+.verdict .main.pos { box-shadow: inset 4px 0 0 var(--crit); }
+.verdict .main.neg { box-shadow: inset 4px 0 0 var(--ok); }
+.verdict .main.zero { box-shadow: inset 4px 0 0 var(--muted); }
+.verdict .big { font-family: var(--f-num); font-size: 2.1rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; overflow-wrap: anywhere; }
+.verdict .big small { font-size: .95rem; font-family: var(--f-body); color: var(--muted); margin-left: 6px; }
+.verdict .filing { padding: 22px 24px; display: grid; gap: 8px; align-content: start; background: var(--sunk); }
+.verdict .filing .line { font-family: var(--f-num); font-size: 1.2rem; }
+@media (max-width: 760px) { .verdict { grid-template-columns: 1fr; } .verdict .main { border-right: 0; border-bottom: 1px solid var(--line); } }
+details.fold > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary h3::before { content: "▸"; display: inline-block; width: 1em; color: var(--accent); transition: transform .15s; }
+details.fold[open] > summary h3::before { transform: rotate(90deg); }
+details.fold:not([open]) { gap: 0; }
+.warn-count { font-weight: 700; color: var(--muted); }
+.warn-count .cnt-block { color: var(--crit); }
+.warn-count .cnt-warn { color: var(--warn); }
+.warn-count .cnt-info { color: var(--muted); font-weight: 500; }
+input.tyin.bad { border-color: var(--crit); background: var(--crit-bg); }
+.chain { display: grid; gap: 0; }
+.chain > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line); align-items: baseline; }
+.chain > div:last-child { border-bottom: 0; }
+.chain .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.chain .f { font-size: .78rem; color: var(--muted); }
+.chain .tot { font-weight: 700; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+.warns { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.warns li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 9px 12px; border-radius: var(--r); background: var(--sunk); }
+.warns li.block { background: var(--crit-bg); }
+.warns li.warn { background: var(--warn-bg); }
+.lv { font-size: .74rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--surface); white-space: nowrap; }
+.lv.block { color: var(--crit); } .lv.warn { color: var(--warn); } .lv.info { color: var(--accent); }
+.entry { font-family: var(--f-num); background: var(--sunk); border-radius: var(--r); padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
+.pos-t { color: var(--crit); } .neg-t { color: var(--ok); }
+
+/* 底部说明 */
+details.notes { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 0 20px; }
+details.notes summary { cursor: pointer; padding: 14px 0; font-weight: 700; }
+details.notes[open] summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.notes .body { padding-bottom: 18px; display: grid; gap: 10px; max-width: 72ch; }
+.notes ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 16px; border-radius: var(--r); font-size: .88rem; z-index: 20; max-width: calc(100% - 32px); }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--r); background: var(--crit-bg); color: var(--crit); }
+textarea.copybox { width: 100%; min-height: 120px; font-family: var(--f-num); font-size: .8rem; }
+@media (prefers-reduced-motion: no-preference) { .btn, .stepper button, input.cell { transition: border-color .15s, background-color .15s, color .15s; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>无法划分进项税额年度清算 · 2026年度 <span class="trial">体验版</span></h1>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+  <main id="main" aria-live="polite"></main>
+
+  <details class="notes" id="scope">
+    <summary>适用范围与暂不支持的情形</summary>
+    <div class="body">
+      <p>本工具计算按月申报的一般纳税人，2026年度无法划分用途的共用进项（不含固定资产等长期资产）年度清算调整数。以下情形本版本暂不支持，请咨询专业人员或主管税务机关：</p>
+      <ul>
+        <li>经批准汇总纳税的总分机构（清算应在总机构层面以汇总数据进行）。</li>
+        <li>按季申报的纳税人（银行、财务公司、信托公司、信用社等）。</li>
+        <li>年中登记为一般纳税人、年中注销、合并分立等重组。</li>
+        <li>含即征即退项目的企业。</li>
+        <li>长期资产混合用途的进项调整（属于第2B09栏的另一套规则，不在本清算范围内）。</li>
+        <li>专用于简易计税、免税或不得抵扣非应税交易的进项（应按专用转出，不填入本工具）。</li>
+      </ul>
+    </div>
+  </details>
+  <details class="notes" id="basis">
+    <summary>计算口径与依据</summary>
+    <div class="body">
+      <ul>
+        <li><b>公式</b>：全年应转出 = 全年共用进项税额 ×（简易计税销售额 + 免税销售额 + 政策明确不得抵扣的非应税交易收入）÷（全部销售额 + 全部非应税交易收入）。清算调整数 = 全年应转出 − 逐月已转出合计。依据：实施条例第二十三条；财政部 税务总局公告2026年第13号第一条第（四）项。</li>
+        <li><b>销售额</b>：按申报表版本取数。旧表分别取主表第1栏（一般计税）、第5栏（简易计税）、第7栏（免抵退出口）、第8栏（免税）；新表取《增值税及附加税费申报表主表》“全部销售额”栏（0A00栏）。差额项目按申报表口径填报。适用免抵退、免退办法的出口计入一般计税销售额（只进分母）；适用免税的出口计入免税销售额。</li>
+        <li><b>非应税交易收入</b>：全部非应税交易收入计入分母；其中政策明确不得抵扣的部分计入分子。存款利息计入分母；代收代付款项、权益法确认的投资收益等非交易款项不计入。</li>
+        <li><b>计量</b>：股权转让默认按转让价款全额；货物期货按平仓盈亏，亏损按0；股息红利按宣告时确认。上述口径暂无官方明确规定。</li>
+        <li><b>计算期间</b>：按全年计算，不设置年中开始或终止混营的特殊期间。</li>
+        <li><b>申报</b>：清算调整数填在2026年12月所属期申报表（2027年1月申报期办理）。新表填附列资料（二）第2B08栏；旧表填附列资料（二）第23b栏。</li>
+      </ul>
+      <p class="muted small">本工具计算结果供申报参考，不构成税务意见。口径有争议的事项，请以主管税务机关意见为准。</p>
+      <p class="muted small">体验版的数据只保存在您当前使用的浏览器中，不会上传，也不会被他人看到；清除浏览器数据或换一台电脑后数据不会保留，重要结果请及时导出。</p>
+    </div>
+  </details>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* ===== 计算核心（纯函数，可单独测试） ===== */
+var INCOME_TYPES = [
+  // cls: D = 政策明确不得抵扣的非应税交易（分子+分母）; E = 其他非应税交易（仅分母）;
+  //      F = 不计入公式; S = 应计入销售额
+  { key: 'd_abroad',   cls: 'D',  label: '销售货物、服务、无形资产、不动产不属于增值税法第四条在境内发生应税交易所列情形', hint: '按销售全额填写。25号公告第二条第（一）项。' },
+  { key: 'd_equity',   cls: 'D',  label: '有偿转让股权（不含有价证券）', hint: '默认按转让价款全额填写；可在“转让收益”栏填写转让收益，结果页给出差额口径对照。25号公告第二条第（二）项。', alt: true },
+  { key: 'd_dividend', cls: 'D',  label: '持有股权（不含有价证券）取得的股息红利；持有股份公司普通股（含有价证券）取得的股息红利', hint: '权益法确认的投资收益不填这里。25号公告第二条第（三）项。' },
+  { key: 'd_futures',  cls: 'D',  label: '货物期货交易（不含实物交割环节）', hint: '按平仓盈亏填写，不按合约成交额；亏损填负数，当月按0计入。25号公告第二条第（四）项。', floor0: true },
+  { key: 'd_other',    cls: 'D',  label: '其他符合实施条例第二十二条规定的不得抵扣非应税交易', hint: '须在备注中写明判定理由。', needNote: true },
+  { key: 'd_pending',  cls: 'E',  label: '暂无法判断归类（暂按仅计入分母）', hint: '尚不能确认是否属于政策明确不得抵扣的非应税交易时选用。暂仅计入分母；确认后请改选正确类型。', needNote: true, pending: true },
+  { key: 'e_insurance',cls: 'E',  label: '作为被保险人获得保险赔付', hint: '25号公告第一条第（一）项。' },
+  { key: 'e_donation', cls: 'E',  label: '接受货币性资产或者非货币性资产捐赠', hint: '非货币性资产按公允价值填写。25号公告第一条第（二）项。' },
+  { key: 'e_penalty',  cls: 'E',  label: '因合同未履行且未发生应税交易而取得违约金等收入', hint: '合同履行中或履行后收取的违约金，通常应作为价款计入销售额，不填这里。25号公告第一条第（三）项。' },
+  { key: 'e_free_service', cls: 'E', label: '无偿提供服务（不含无偿转让金融商品）', hint: '25号公告第一条第（四）项。' },
+  { key: 'e_receivable',cls:'E',  label: '转让因自身发生应税交易取得的与之相关的应收账款等债权（不含有价证券）', hint: '不含有价证券，不含保理等二次转让。25号公告第一条第（五）项。' },
+  { key: 'e_subsidy',  cls: 'E',  label: '按照有关政策规定取得，且与其销售货物、服务、无形资产、不动产的收入或者数量不直接挂钩的财政补贴', hint: '与销售收入或者数量直接挂钩的补贴应计入销售额，请选“与销售挂钩的补贴”。25号公告第一条第（六）项。' },
+  { key: 'e_other',    cls: 'E',  label: '其他非应税交易', hint: '须在备注中写明判定理由。', needNote: true },
+  { key: 'a6_interest',cls: 'E',  label: '取得存款利息收入', hint: '增值税法第六条第（四）项；计入分母，不计入分子。' },
+  { key: 'a6_fee',     cls: 'E',  label: '收取行政事业性收费、政府性基金', hint: '增值税法第六条第（二）项；计入分母，不计入分子。代收代付的请选“代收代付款项”。' },
+  { key: 'a6_comp',    cls: 'E',  label: '依照法律规定被征收、征用而取得补偿', hint: '增值税法第六条第（三）项；计入分母，不计入分子。' },
+  { key: 'f_agent',    cls: 'F',  label: '代收代付款项', hint: '代收的政府性基金、行政事业性收费等，不是本企业收入，不计入公式。' },
+  { key: 'f_equity_method', cls: 'F', label: '权益法确认的投资收益', hint: '不是股息分配，不计入公式。' },
+  { key: 'f_other',    cls: 'F',  label: '其他不计入的款项（往来款等）', hint: '不计入公式。' },
+  { key: 's_subsidy',  cls: 'S',  label: '与销售挂钩的补贴', hint: '属于应税销售额的一部分，应计入月度数据表的销售额，在此不重复计算。' },
+  { key: 's_other',    cls: 'S',  label: '其他应计入销售额的款项', hint: '如履约过程中收取的违约金、价外收取的各类费用、视同应税交易。应计入月度数据表的销售额，在此不重复计算。' }
+];
+var TYPE_MAP = {};
+INCOME_TYPES.forEach(function (t) { TYPE_MAP[t.key] = t; });
+
+var CLS_LABEL = {
+  D: '分子 + 分母', E: '仅分母', A6: '仅分母', F: '不计入', S: '在月度数据表计入销售额'
+};
+
+function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+function r2(v) { return Math.round((v + (v >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
+
+function inPeriod(e, m) {
+  return m >= 1 && m <= 12;
+}
+
+function itemValue(it) {
+  var t = TYPE_MAP[it.type]; var v = num(it.amount);
+  if (t && t.floor0) v = Math.max(0, v);
+  return v;
+}
+
+/* 当月非应税交易收入汇总 */
+function monthIncome(e, m, opts) {
+  opts = opts || {};
+  var nd = 0, ok = 0;
+  (e.items || []).forEach(function (it) {
+    if (num(it.month) !== m) return;
+    if (opts.skipId && it.id === opts.skipId) return;
+    var t = TYPE_MAP[it.type]; if (!t) return;
+    var v = (opts.altId && it.id === opts.altId) ? num(it.altAmount) : itemValue(it);
+    if (t.cls === 'D') nd += v;
+    else if (t.cls === 'E') ok += v;
+  });
+  return { nd: nd, ok: ok };
+}
+
+function monthRow(e, m, opts) {
+  var d = (e.months && e.months[m]) || {};
+  var I = num(d.I), T = num(d.T), gen = num(d.gen), simple = num(d.simple), exempt = num(d.exempt);
+  var inc = monthIncome(e, m, opts);
+  var numer = simple + exempt + inc.nd;
+  var denom = gen + simple + exempt + inc.nd + inc.ok;
+  var R = denom > 0 ? numer / denom : null;
+  var Tf = R === null ? 0 : I * R;
+  var filled = [d.I, d.T, d.gen, d.simple, d.exempt, d.cap].some(function (v) { return v !== undefined && v !== null && v !== ''; });
+  var hasCap = d.cap !== undefined && d.cap !== null && d.cap !== '';
+  var src = d.src || null;
+  return { m: m, I: I, T: T, gen: gen, simple: simple, exempt: exempt, nd: inc.nd, ok: inc.ok,
+           cap: hasCap ? num(d.cap) : null, ref: src && src.ref != null ? num(src.ref) : null, outTotal: src && src.outTotal != null ? num(src.outTotal) : null, jzjt: src ? num(src.jzjt) : 0, src: src,
+           numer: numer, denom: denom, R: R, Tf: Tf, inPeriod: inPeriod(e, m), filled: filled };
+}
+
+function annual(e, opts) {
+  var rows = [], I = 0, numer = 0, denom = 0, Tacc = 0, sumTf = 0;
+  for (var m = 1; m <= 12; m++) {
+    var r = monthRow(e, m, opts); rows.push(r);
+    Tacc += r.T;
+    if (r.inPeriod) { I += r.I; numer += r.numer; denom += r.denom; sumTf += r.Tf; }
+  }
+  var R = denom > 0 ? numer / denom : null;
+  var Ttot = R === null ? null : I * R;
+  return { rows: rows, I: I, numer: numer, denom: denom, R: R, Ttot: Ttot, Tacc: Tacc, sumTf: sumTf };
+}
+
+function calc(e) {
+  var a = annual(e);
+  var res = { rows: a.rows, I: r2(a.I), numer: r2(a.numer), denom: r2(a.denom), R: a.R,
+              Ttot: a.Ttot === null ? null : r2(a.Ttot), Tacc: r2(a.Tacc), delta: null,
+              rateEffect: null, fillEffect: null, warnings: [], sensitive: [], blocked: false };
+  var W = res.warnings;
+  var filledMonths = a.rows.filter(function (r) { return r.filled; }).length;
+  res.filledMonths = filledMonths;
+
+  if (filledMonths === 0) {
+    res.blocked = true;
+    W.push({ lv: 'block', text: '还没有填写任何月份的数据。' });
+    return res;
+  }
+  var over = a.rows.filter(function (r) { return r.cap !== null && r.I > r.cap + 0.005; });
+  if (over.length) {
+    res.blocked = true;
+    over.forEach(function (r) { W.push({ lv: 'block', text: r.m + '月共用进项税额 ' + fmt(r.I) + ' 元，大于当月已抵扣进项税额 ' + fmt(r.cap) + ' 元。共用进项只能是已抵扣进项的一部分，请核对。' }); });
+    return res;
+  }
+  if (!(a.denom > 0)) {
+    res.blocked = true;
+    W.push({ lv: 'block', text: '全年销售额与非应税交易收入合计为零，公式无法计算。若这些进项将来专门用于简易计税或免税项目，应按专用转出处理，不属于无法划分。' });
+    return res;
+  }
+
+  res.delta = r2(res.Ttot - res.Tacc);
+  // 差异归因：Δ = Σ I_m(R − R_m) + (Σ 公式应转出 − Σ 实际已转出)
+  var rate = 0;
+  a.rows.forEach(function (r) {
+    if (!r.inPeriod) { r.contrib = 0; return; }
+    r.contrib = r.I * (a.R - (r.R === null ? 0 : r.R)); rate += r.contrib;
+  });
+  res.rateEffect = r2(rate);
+  res.fillEffect = r2(res.delta - res.rateEffect);
+
+  // —— 提示 ——
+  var missing = a.rows.filter(function (r) { return r.inPeriod && !r.filled; }).map(function (r) { return r.m + '月'; });
+  if (missing.length) W.push({ lv: 'warn', text: '以下月份还没有数据：' + missing.join('、') + '。清算按已填数据计算。' });
+
+  a.rows.forEach(function (r) {
+    if (r.inPeriod && r.gen > 0 && (r.simple + r.exempt) > 0 && r.I === 0)
+      W.push({ lv: 'warn', text: r.m + '月同时有一般计税和简易计税或免税销售额，但共用进项为0。请确认当月是否存在无法划分用途的进项。' });
+    if (r.inPeriod && r.I > 0 && r.R === null)
+      W.push({ lv: 'warn', text: r.m + '月有共用进项但销售额和收入为零，当月公式不适用，按0转出，由年度清算统一分摊。' });
+    if (r.inPeriod && r.T > 0 && r.numer === 0)
+      W.push({ lv: 'warn', text: r.m + '月当月已转出 ' + fmt(r.T) + ' 元，但当月没有简易计税、免税销售额和不得抵扣非应税交易收入，按公式无法划分转出应为0。请确认是否误填了专用转出。' });
+    if (r.outTotal !== null && r.outTotal > 0 && r.T > 0 && Math.abs(r.T - r.outTotal) < 0.005)
+      W.push({ lv: 'warn', text: r.m + '月当月已转出与申报表进项税额转出合计（主表第14栏）相同。本列只填无法划分部分，请确认没有把全部转出照抄过来。' });
+    if (r.T > r.I + 0.005 && r.I > 0)
+      W.push({ lv: 'warn', text: r.m + '月当月已转出大于共用进项税额。分摊比例不会超过100%，请核对。' });
+    if (r.ref !== null && r.T > r.ref + 0.005)
+      W.push({ lv: 'warn', text: r.m + '月当月已转出 ' + fmt(r.T) + ' 元，大于旧表附列资料（二）第14、17、23b栏合计 ' + fmt(r.ref) + ' 元。无法划分的转出只能填在这几栏里，请核对。' });
+    if (r.jzjt)
+      W.push({ lv: 'warn', text: r.m + '月申报表有即征即退销售额，本工具暂不支持即征即退项目，结果仅供参考。' });
+  });
+
+  if (a.numer > 0 && a.Tacc === 0)
+    W.push({ lv: 'warn', text: '存在简易计税、免税或不得抵扣非应税交易，但全年逐月已转出额为0。清算会一次补足全年转出；前期各月可能被认为少转出，建议评估滞纳金风险。' });
+
+  var bigDelta = a.I > 0 && Math.abs(res.delta) > a.I * 0.05;
+  if (res.delta < 0)
+    W.push({ lv: 'warn', text: '清算结果为转回 ' + fmt(-res.delta) + ' 元。新表填写说明对第2B08栏未明确可填负数，旧表第23b栏同样未明确。建议申报前与主管税务机关确认填报方式。' });
+  else if (bigDelta)
+    W.push({ lv: 'warn', text: '清算调整数超过全年共用进项的5%，建议申报前与主管税务机关沟通。' });
+
+  (e.items || []).forEach(function (it) {
+    var t = TYPE_MAP[it.type];
+    if (!t) W.push({ lv: 'warn', text: it.month + '月有一笔收入还没选类型，暂不参与计算。' });
+    if (t && t.needNote && !String(it.note || '').trim())
+      W.push({ lv: 'warn', text: it.month + '月“' + t.label + '”没有填写判定理由。' });
+    if (t && t.cls === 'S')
+      W.push({ lv: 'warn', text: it.month + '月有“' + t.label + '”' + fmt(num(it.amount)) + '元。这部分应计入当月销售额，在此不重复计算，请确认月度数据表已包含。' });
+    if (t && t.pending)
+      W.push({ lv: 'warn', text: it.month + '月有一笔' + fmt(num(it.amount)) + '元的收入归类待确认，暂仅计入分母。确认后请改选正确类型。' });
+  });
+
+  // 敏感性：单笔非应税收入对全年比例的影响
+  (e.items || []).forEach(function (it) {
+    var t = TYPE_MAP[it.type]; if (!t || !inPeriod(e, num(it.month)) || !num(it.amount)) return;
+    var alt;
+    if (t.cls === 'D' || t.cls === 'E') {
+      alt = annual(e, { skipId: it.id });
+      if (alt.R === null) return;
+      var dpp = (a.R - alt.R) * 100;
+      if (Math.abs(dpp) >= 2) res.sensitive.push({ item: it, t: t, what: '若不计入', R2: alt.R, T2: alt.Ttot });
+    }
+    if (t.alt && it.altAmount !== undefined && it.altAmount !== '' && it.altAmount !== null) {
+      alt = annual(e, { altId: it.id });
+      if (alt.R !== null) res.sensitive.push({ item: it, t: t, what: '按转让收益（差额）计', R2: alt.R, T2: alt.Ttot });
+    }
+  });
+  if (res.sensitive.length)
+    W.push({ lv: 'warn', text: '有 ' + res.sensitive.length + ' 项收入的计量或归类会明显改变分摊比例，见“口径敏感项目”。目前没有官方明确口径，建议与主管税务机关确认。' });
+
+  return res;
+}
+
+function fmt(v, d) {
+  if (v === null || v === undefined || !isFinite(v)) return '—';
+  d = d === undefined ? 2 : d;
+  return Number(v).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function pct(v) { return v === null || v === undefined ? '—' : (v * 100).toFixed(2) + '%'; }
+
+if (typeof module !== 'undefined') module.exports = { calc: calc, annual: annual, monthRow: monthRow, INCOME_TYPES: INCOME_TYPES, r2: r2 };
+
+/* ===== 申报表 PDF 读取（输入：pdf.js 文本项；纯函数，可单独测试） ===== */
+var NUM_RE = /^-?[\d,]+\.\d{2}$|^-?\d+$/;
+function toNum(s) { return Number(String(s).replace(/,/g, '')); }
+
+/* 把文本项按行聚合：同页、纵坐标相差不超过 tol 视为同一行 */
+function groupLines(items, tol) {
+  tol = tol || 4;
+  var pages = {};
+  items.forEach(function (it) { (pages[it.p] = pages[it.p] || []).push(it); });
+  var lines = [];
+  Object.keys(pages).map(Number).sort(function (a, b) { return a - b; }).forEach(function (p) {
+    var arr = pages[p].slice().sort(function (a, b) { return b.y - a.y || a.x - b.x; });
+    var cur = null;
+    arr.forEach(function (it) {
+      if (cur && Math.abs(cur.y - it.y) <= tol) cur.items.push(it);
+      else { cur = { p: p, y: it.y, items: [it] }; lines.push(cur); }
+    });
+  });
+  lines.forEach(function (l) {
+    l.items.sort(function (a, b) { return a.x - b.x; });
+    l.toks = l.items.map(function (i) { return i.s.trim(); }).filter(Boolean);
+    l.text = l.toks.join(' ');
+  });
+  return lines;
+}
+
+/* 在 lines[from..to) 中找含 label、且栏次为 code 的行，返回栏次之后的数值列表（“——”记为 null） */
+function rowValues(lines, from, to, label, code) {
+  for (var i = from; i < to; i++) {
+    var l = lines[i];
+    if (l.text.replace(/\s/g, '').indexOf(label) < 0) continue;
+    var k = l.toks.indexOf(code);
+    if (k < 0) continue;
+    var vals = [];
+    for (var j = k + 1; j < l.toks.length; j++) {
+      var t = l.toks[j];
+      if (NUM_RE.test(t)) vals.push(toNum(t));
+      else if (/^[—–-]{1,2}$/.test(t)) vals.push(null);
+    }
+    if (vals.length) return vals;
+  }
+  return null;
+}
+function findLine(lines, re, from) {
+  for (var i = from || 0; i < lines.length; i++) if (re.test(lines[i].text.replace(/\s/g, ''))) return i;
+  return -1;
+}
+
+function parseReturn(items) {
+  var lines = groupLines(items);
+  var all = lines.map(function (l) { return l.text; }).join('\n');
+  var flat = all.replace(/\s/g, '');
+  var r = { ok: false, form: null, year: null, month: null, name: '', taxId: '', errors: [], notes: [], v: {} };
+
+  var pm = flat.match(/税款所属(?:时间|期间)：?自?(\d{4})年(\d{1,2})月(\d{1,2})日至(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (!pm) { r.errors.push('没有找到税款所属时间，可能不是增值税申报表，或是扫描件。'); return r; }
+  r.year = Number(pm[1]); r.month = Number(pm[2]);
+  if (pm[1] !== pm[4] || pm[2] !== pm[5]) { r.errors.push('税款所属期为' + pm[2] + '月至' + pm[5] + '月，不是按月申报。按季申报暂不支持。'); return r; }
+  var nm = flat.match(/纳税人名称：(?:（公章）)?([^\s：]+?)(?:法定代表人|金额单位|$)/);
+  if (nm) r.name = nm[1];
+  var tm = flat.match(/纳税人识别号（统一社会信用代码）：([0-9A-Z*]{10,20})/);
+  if (tm) r.taxId = tm[1];
+  var fm = flat.match(/填表日期：(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (fm) r.filed = fm[1] + '-' + ('0' + fm[2]).slice(-2) + '-' + ('0' + fm[3]).slice(-2);
+
+  if (/2A00a|0A00/.test(flat)) {
+    r.form = 'new';
+    r.errors.push('这是新表（试行）。新表的自动读取需要真实样本验证后开放，本月请先手工录入。');
+    return r;
+  }
+  r.form = 'old';
+  var a1 = findLine(lines, /附列资料（一）/);
+  var a2 = findLine(lines, /附列资料（二）/);
+  if (a2 < 0) { r.errors.push('没有找到附列资料（二），请上传包含全部附列资料的完整申报表。'); return r; }
+  var mainEnd = a1 > 0 ? a1 : a2;
+
+  var main = {
+    gen: rowValues(lines, 0, mainEnd, '按适用税率计税销售额', '1'),
+    simple: rowValues(lines, 0, mainEnd, '按简易办法计税销售额', '5'),
+    exportFDT: rowValues(lines, 0, mainEnd, '免、抵、退办法出口销售额', '7'),
+    exempt: rowValues(lines, 0, mainEnd, '免税销售额', '8'),
+    input: rowValues(lines, 0, mainEnd, '进项税额', '12'),
+    outTotal: rowValues(lines, 0, mainEnd, '进项税额转出', '14')
+  };
+  var miss = Object.keys(main).filter(function (k) { return !main[k]; });
+  if (miss.length) { r.errors.push('主表有栏次没有读到（' + miss.join('、') + '），可能是导出格式不同。'); return r; }
+
+  var a2end = lines.length;
+  var t3 = findLine(lines, /三、待抵扣进项税额/, a2); if (t3 > 0) a2end = t3;
+  var cap = rowValues(lines, a2, a2end, '当期申报抵扣进项税额合计', '12=1+4+11');
+  var o14 = rowValues(lines, a2, a2end, '免税项目用', '14');
+  var o17 = rowValues(lines, a2, a2end, '简易计税方法征税项目用', '17');
+  var o23b = rowValues(lines, a2, a2end, '其他应作进项税额转出的情形', '23b');
+  if (!cap) { r.errors.push('附列资料（二）第12栏没有读到。'); return r; }
+  var last = function (a) { if (!a) return 0; for (var i = a.length - 1; i >= 0; i--) if (a[i] !== null) return a[i]; return 0; };
+
+  r.v = {
+    gen: r2s(main.gen[0] + (main.exportFDT[0] || 0)),
+    simple: main.simple[0],
+    exempt: main.exempt[0],
+    cap: last(cap),
+    ref: r2s(last(o14) + last(o17) + last(o23b)),
+    outTotal: main.outTotal[0] || 0,
+    jzjt: (main.gen[2] || 0) + (main.simple[2] || 0)
+  };
+  r.detail = { line1: main.gen[0], line7: main.exportFDT[0] || 0, line12main: main.input[0], o14: last(o14), o17: last(o17), o23b: last(o23b) };
+  if (Math.abs(r.v.cap - main.input[0]) > 0.005) r.notes.push('附列资料（二）第12栏与主表第12栏不一致，已取附列资料（二）的数。');
+  if (r.v.jzjt) r.notes.push('有即征即退销售额，本工具暂不支持即征即退项目。');
+  if (r.detail.line7) r.notes.push('含免抵退出口销售额' + r.detail.line7 + '元，已计入一般计税销售额。');
+  r.ok = true;
+  return r;
+}
+function r2s(v) { return Math.round(v * 100) / 100; }
+
+if (typeof module !== 'undefined') module.exports = { parseReturn: parseReturn, groupLines: groupLines };
+
+
+/* ===== 应用 ===== */
+var YEAR = 2026;
+var FIELDS = ['cap', 'I', 'T', 'gen', 'simple', 'exempt'];
+var HINTS = {
+  'new': {
+    cap: '附列资料（二）2A00栏税额', I: '附列资料（二）2A00a栏税额', T: '附列资料（二）2B07栏税额',
+    gen: '分类录入来源：附列资料（一）第7列的一般计税、免抵退及免退税出口；全部销售额取主表0A00栏', simple: '分类录入来源：附列资料（一）第7列的简易计税；全部销售额取主表0A00栏', exempt: '分类录入来源：附列资料（一）第7列的免税；全部销售额取主表0A00栏'
+  },
+  'old': {
+    cap: '附列资料（二）第12栏税额', I: '共用进项台账（旧表无单独栏次）', T: '当月实际做的无法划分转出额，在附列资料（二）第14、17、23b栏之内',
+    gen: '主表第1栏（一般计税）＋第7栏（免抵退出口）', simple: '主表第5栏（简易计税）', exempt: '主表第8栏（免税）。该栏含适用免退税办法的出口销售额（外贸企业），这部分应调到一般计税销售额'
+  }
+};
+var LABELS = { cap: '当月已抵扣进项税额', I: '共用进项税额', T: '当月已转出（无法划分部分）', gen: '一般计税销售额', simple: '简易计税销售额', exempt: '免税销售额' };
+
+var S = { entities: {}, view: 'list', cur: null, step: 1, mode: 'loading', pending: {}, ver: {}, needRender: false, db: null, downloads: null, confirmDel: false, settings: { deadline: '' }, editDl: false };
+
+function $(s, r) { return (r || document).querySelector(s); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function uid(p) { return (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function toast(t) { var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function () { el.hidden = true; }, 2600); }
+function parseNum(raw) {
+  var s = String(raw).replace(/[,\s，¥￥元]/g, '');
+  if (s === '') return '';
+  if (/^\(.*\)$/.test(s)) s = '-' + s.slice(1, -1);
+  var n = Number(s);
+  return isFinite(n) ? n : NaN;
+}
+function cellText(v) { return (v === '' || v === undefined || v === null) ? '' : fmt(Number(v)); }
+
+function newEntity(name) {
+  return { id: uid('e'), name: name || '未命名纳税主体', taxId: '', form: 'new', year: YEAR, mixAllYear: true, mixStart: 1, mixEnd: 12,
+           includeA6: false, includeA6Note: '', months: {}, items: [], createdAt: Date.now(), updatedAt: Date.now() };
+}
+
+/* —— 示例主体（明确标注为示例） —— */
+function sampleEntity() {
+  var e = newEntity('示例：某生鲜零售有限公司');
+  e.sample = true; e.taxId = '91310000XXXXXXXXXX';
+  var W = 10000;
+  var gen = [520, 480, 560, 600, 610, 650, 700, 680, 640, 620, 660, 820];
+  var ex = [430, 380, 410, 390, 420, 450, 520, 500, 470, 440, 460, 610];
+  var I = [28.4, 25.1, 27.3, 29.2, 30.6, 31.0, 33.5, 32.2, 30.1, 29.4, 31.3, 36.8];
+  for (var m = 1; m <= 12; m++) e.months[m] = { I: r2(I[m - 1] * W * 0.1), T: '', gen: gen[m - 1] * W, simple: 12 * W, exempt: ex[m - 1] * W };
+  e.items = [
+    { id: uid('i'), month: 3, type: 'a6_interest', amount: 18000, note: '' },
+    { id: uid('i'), month: 6, type: 'a6_interest', amount: 18000, note: '' },
+    { id: uid('i'), month: 9, type: 'a6_interest', amount: 18000, note: '' },
+    { id: uid('i'), month: 12, type: 'a6_interest', amount: 18000, note: '' },
+    { id: uid('i'), month: 5, type: 'd_dividend', amount: 800000, note: '子公司2025年度分红' },
+    { id: uid('i'), month: 7, type: 'e_subsidy', amount: 500000, note: '区商务委冷链建设补贴，与销量不挂钩' }
+  ];
+  for (m = 1; m <= 11; m++) { var r = monthRow(e, m); e.months[m].T = r2(r.Tf); }
+  e.months[12].T = r2(monthRow(e, 12).Tf * 0.6);
+  return e;
+}
+
+/* ===== 存储 ===== */
+var LS_KEY = 'vat-clearing-trial-2026-v1';
+function lsLoad() { try { var s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; } catch (err) { return null; } }
+function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify(S.entities)); } catch (err) {} }
+
+var saveTimers = {};
+function save(e) {
+  e.updatedAt = Date.now();
+  S.pending[e.id] = true;
+  S.ver[e.id] = (S.ver[e.id] || 0) + 1;
+  clearTimeout(saveTimers[e.id]);
+  saveTimers[e.id] = setTimeout(function () { flush(e.id); }, 700);
+  renderChips();
+}
+var writing = {};
+function flush(id) {
+  var e = S.entities[id]; if (!e) return;
+  if (S.mode !== 'db') { lsSave(); S.pending[id] = false; renderChips(); return; }
+  if (writing[id]) { writing[id].then(function () { flush(id); }); return; }
+  var v = S.ver[id];
+  writing[id] = S.db.doc('entities/' + id).set(clone(e)).then(function () {
+    writing[id] = null;
+    if (S.ver[id] === v) S.pending[id] = false;
+    renderChips();
+  }, function (err) {
+    writing[id] = null;
+    if (err && err.code === 'unavailable') { setTimeout(function () { flush(id); }, 800 + Math.random() * 800); return; }
+    if (err && err.code === 'quota_exceeded') toast('云端存储已满，请删除不再需要的主体后重试。');
+    else if (err && err.code === 'invalid_argument') toast('当前账号没有修改权限，修改未保存。');
+    else toast('保存失败，请稍后再试。');
+    S.pending[id] = false; renderChips();
+  });
+}
+function removeEntity(id) {
+  delete S.entities[id];
+  if (S.mode === 'db') S.db.doc('entities/' + id).delete().catch(function () { toast('删除失败，请稍后再试。'); });
+  else lsSave();
+}
+
+function initStore() {
+  var cl = window.claude;
+  var p = (cl && typeof cl.use === 'function') ? Promise.all([Promise.resolve(null), cl.use('downloads')]) : Promise.resolve([null, null]);
+  p.then(function (res) {
+    S.downloads = res[1];
+    var db = res[0];
+    if (!db) { startLocal(); return; }
+    S.db = db; S.mode = 'db';
+    db.collection('entities').onSnapshot(function (snap) {
+      var seen = {};
+      snap.docs.forEach(function (d) {
+        seen[d.id] = true;
+        if (!S.pending[d.id]) S.entities[d.id] = clone(d.data());
+      });
+      Object.keys(S.entities).forEach(function (id) { if (!seen[id] && !S.pending[id]) delete S.entities[id]; });
+      if (S.view === 'entity' && !S.entities[S.cur]) { S.view = 'list'; S.cur = null; }
+      safeRender();
+    }, function () { toast('云端连接中断，请刷新页面。'); });
+    db.doc('settings/global').onSnapshot(function (d) {
+      S.settings = d.exists ? clone(d.data()) : { deadline: '' }; renderChips();
+    }, function () {});
+    render();
+  }, function () { startLocal(); });
+}
+function startLocal() {
+  S.mode = 'local';
+  try { var st = JSON.parse(localStorage.getItem(LS_KEY + '-settings') || 'null'); if (st) S.settings = st; } catch (err) {}
+  var data = lsLoad();
+  if (data && Object.keys(data).length) S.entities = data;
+  else { var e = sampleEntity(); S.entities[e.id] = e; lsSave(); }
+  render();
+}
+function safeRender() {
+  var a = document.activeElement;
+  if (a && a.closest && a.closest('#main') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { S.needRender = true; return; }
+  render();
+}
+document.addEventListener('focusout', function () {
+  setTimeout(function () { if (S.needRender) { var a = document.activeElement; if (!(a && a.closest && a.closest('#main') && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) { S.needRender = false; render(); } } }, 50);
+});
+
+/* ===== 渲染 ===== */
+function daysLeft(iso) {
+  var p = String(iso).split('-').map(Number); if (p.length !== 3 || !p[0]) return null;
+  var d = new Date(p[0], p[1] - 1, p[2], 23, 59, 59), now = new Date();
+  return Math.floor((d - now) / 86400000);
+}
+function saveSettings() {
+  if (S.mode === 'db') S.db.doc('settings/global').set(clone(S.settings)).catch(function () { toast('截止日保存失败，请稍后再试。'); });
+  else { try { localStorage.setItem(LS_KEY + '-settings', JSON.stringify(S.settings)); } catch (err) {} }
+}
+function renderChips() {
+  var c = $('#chips'); var iso = S.settings && S.settings.deadline; var dl = iso ? daysLeft(iso) : null;
+  var dlTxt;
+  if (!iso) dlTxt = '2026年度清算：2027年1月申报期内 · 截止日以当地税务机关公布为准';
+  else {
+    var p = iso.split('-').map(Number);
+    dlTxt = '2026年度清算截止：' + p[0] + '年' + p[1] + '月' + p[2] + '日' + (dl > 0 ? ' · 还有 ' + dl + ' 天' : dl === 0 ? ' · 今天截止' : ' · 已过截止日');
+  }
+  var dlChip = S.editDl
+    ? '<span class="chip dl-edit"><label for="dl-in">申报截止日</label><input type="date" id="dl-in" value="' + esc(iso || '') + '" min="2027-01-01" max="2027-02-28"><button class="btn ghost" data-dl="save">保存</button>' + (iso ? '<button class="btn ghost" data-dl="clear">清除</button>' : '') + '<button class="btn ghost" data-dl="cancel">取消</button></span>'
+    : '<span class="chip' + (dl !== null && dl <= 7 && dl >= 0 ? ' warn' : '') + '">' + dlTxt + (S.mode !== 'loading' ? '<button class="btn ghost chip-btn" data-dl="edit">' + (iso ? '修改' : '设置截止日') + '</button>' : '') + '</span>';
+  var st = S.mode === 'db' ? '<span class="chip accent"><span class="dot"></span>云端保存 · 团队共用</span>'
+    : S.mode === 'local' ? '<span class="chip warn"><span class="dot"></span>体验版 · 数据只保存在您的浏览器中</span>'
+    : '<span class="chip"><span class="dot"></span>正在连接存储…</span>';
+  var pend = Object.keys(S.pending).some(function (k) { return S.pending[k]; });
+  var bk = S.mode === 'local' && unbacked() ? '<span class="chip warn">有未备份的修改<button class="btn ghost chip-btn" data-bk="export">导出备份</button></span>' : '';
+  c.innerHTML = dlChip + bk;
+}
+
+function render() {
+  renderChips();
+  var m = $('#main');
+  if (S.mode === 'loading') {
+    m.innerHTML = introHTML() + '<div class="panel"><div class="empty"><p>正在读取已保存的纳税主体……</p></div></div>';
+    return;
+  }
+  if (S.view === 'entity' && S.entities[S.cur]) m.innerHTML = entityHTML(S.entities[S.cur]);
+  else { S.view = 'list'; m.innerHTML = listHTML(); }
+  if (S.view === 'entity' && S.step === 2) refreshGrid();
+}
+
+function introHTML() {
+  return '<div class="steps-intro">' +
+    '<div><span class="k">第 1 步</span><b>基本信息</b><ul class="sl"><li>选择申报表版本</li><li>确认全年计算口径</li></ul></div>' +
+    '<div><span class="k">第 2 步</span><b>填写全年数据</b><ul class="sl"><li>手工录入（可复制粘贴）或申报表导入</li><li>销售额以外的收入逐笔归类</li></ul></div>' +
+    '<div><span class="k">第 3 步</span><b>一键清算</b><ul class="sl"><li>生成清算调整数、申报栏次与会计分录</li><li>导出底稿</li></ul></div></div>';
+}
+
+/* ===== 备份与恢复 ===== */
+var BK_APP = 'vat-clearing-trial';
+function bkTime() { try { return Number(localStorage.getItem(LS_KEY + '-backupAt')) || 0; } catch (err) { return 0; } }
+function unbacked() {
+  var t = bkTime();
+  return Object.keys(S.entities).some(function (id) { var e = S.entities[id]; return !e.sample && (e.updatedAt || 0) > t; });
+}
+function stamp(d) { d = d || new Date(); var p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()); }
+function exportBackup() {
+  var n = Object.keys(S.entities).length;
+  if (!n) { toast('还没有可备份的纳税主体'); return; }
+  var txt = JSON.stringify({ app: BK_APP, version: 1, exportedAt: Date.now(), entities: S.entities, settings: S.settings || {} });
+  var done = function () { try { localStorage.setItem(LS_KEY + '-backupAt', String(Date.now())); } catch (err) {} renderChips(); };
+  if (!S.downloads) {
+    try { navigator.clipboard.writeText(txt).then(function () { done(); toast('下载不可用，备份内容已复制，请粘贴到文本文件中保存'); }, function () { toast('导出不可用'); }); } catch (err) { toast('导出不可用'); }
+    return;
+  }
+  S.downloads.save({ filename: '无法划分进项清算_体验版备份_' + stamp() + '.json', data: txt }).then(function () { done(); toast('已导出 ' + n + ' 个纳税主体'); }, function (err) {
+    if (err && err.code === 'declined') return;
+    toast(err && err.code === 'rate_limited' ? '已有一个保存窗口打开，请先处理。' : '导出失败，请稍后再试。');
+  });
+}
+function readBackup(file) {
+  if (!file) return;
+  file.text().then(function (txt) {
+    var o; try { o = JSON.parse(txt); } catch (err) { o = null; }
+    if (!o || o.app !== BK_APP || !o.entities || typeof o.entities !== 'object') { S.bk = { err: '这不是本工具体验版导出的备份文件。' }; render(); return; }
+    var ids = Object.keys(o.entities).filter(function (id) { var e = o.entities[id]; return e && typeof e.id === 'string' && e.months && typeof e.months === 'object'; });
+    if (!ids.length) { S.bk = { err: '备份文件里没有可识别的纳税主体。' }; render(); return; }
+    var same = ids.filter(function (id) { return S.entities[id]; }).length;
+    S.bk = { file: file.name, data: o, ids: ids, same: same }; render();
+  }, function () { S.bk = { err: '文件无法读取。' }; render(); });
+}
+function applyBackup(mode) {
+  var B = S.bk; if (!B || !B.data) return;
+  if (mode === 'replace') S.entities = {};
+  B.ids.forEach(function (id) { S.entities[id] = clone(B.data.entities[id]); });
+  if (B.data.settings && B.data.settings.deadline && !(S.settings && S.settings.deadline)) S.settings = clone(B.data.settings);
+  if (mode === 'replace' && B.data.settings) S.settings = clone(B.data.settings);
+  lsSave(); try { localStorage.setItem(LS_KEY + '-settings', JSON.stringify(S.settings || {})); localStorage.setItem(LS_KEY + '-backupAt', String(Date.now())); } catch (err) {}
+  var n = B.ids.length; S.bk = null; render(); toast('已导入 ' + n + ' 个纳税主体');
+}
+function backupPanel() {
+  var B = S.bk; if (!B) return '';
+  if (B.err) return '<div class="confirm">' + esc(B.err) + '<button class="btn" data-act="bkcancel">关闭</button></div>';
+  var when = B.data.exportedAt ? new Date(B.data.exportedAt).toLocaleString('zh-CN') : '未知时间';
+  var cur = Object.keys(S.entities).length;
+  return '<div class="up-panel"><p><b>' + esc(B.file) + '</b>　含 ' + B.ids.length + ' 个纳税主体，导出于 ' + esc(when) + '。</p>' +
+    (cur ? '<p class="muted small">合并导入：保留当前主体，同一主体以备份为准' + (B.same ? '（' + B.same + ' 个将被备份覆盖）' : '') + '。替换全部：清空当前 ' + cur + ' 个主体后导入。</p>' : '') +
+    '<div class="row">' + (cur ? '<button class="btn primary" data-act="bkmerge">合并导入</button><button class="btn danger" data-act="bkreplace">替换全部</button>' : '<button class="btn primary" data-act="bkreplace">导入</button>') +
+    '<button class="btn" data-act="bkcancel">取消</button></div></div>';
+}
+
+function listHTML() {
+  var ids = Object.keys(S.entities).sort(function (a, b) { return (S.entities[a].createdAt || 0) - (S.entities[b].createdAt || 0); });
+  var body;
+  if (!ids.length) {
+    body = '<div class="empty"><p><b>还没有纳税主体</b></p><p>每个纳税主体单独填写、单独清算。先新建一个主体，或载入示例看看完整流程。</p>' +
+      '<div class="row"><button class="btn primary" data-act="new">新建纳税主体</button><button class="btn" data-act="sample">载入示例主体</button><button class="btn" data-act="bkimport">导入备份</button></div>' +
+      '<p class="muted small">换了电脑或浏览器？导入之前导出的备份文件即可恢复。</p></div>';
+  } else {
+    var rows = ids.map(function (id) {
+      var e = S.entities[id]; var c = calc(e);
+      var nW = c.warnings.filter(function (w) { return w.lv !== 'info'; }).length;
+      var st = c.blocked ? '<span class="badge b-D">数据不全</span>' : nW ? '<span class="badge b-A6">' + nW + ' 条提示</span>' : '<span class="badge b-E">可申报</span>';
+      var d = c.delta;
+      var dTxt = d === null ? '—' : (d > 0 ? '<span class="pos-t">补转出 ' + fmt(d) + '</span>' : d < 0 ? '<span class="neg-t">转回 ' + fmt(-d) + '</span>' : '无需调整');
+      return '<tr data-act="open" data-id="' + esc(id) + '" tabindex="0"><td><b>' + esc(e.name) + '</b>' + (e.taxId ? '<div class="muted small mono">' + esc(e.taxId) + '</div>' : '') + '</td>' +
+        '<td>' + (e.form === 'old' ? '旧表' : '新表（试行）') + '</td><td class="r num">' + c.filledMonths + ' / 12</td>' +
+        '<td class="r num">' + pct(c.R) + '</td><td class="r num">' + dTxt + '</td><td>' + st + '</td></tr>';
+    }).join('');
+    body = '<div class="tbl-wrap"><table class="list-tbl"><thead><tr><th>纳税主体</th><th>申报表</th><th class="r">已填月份</th><th class="r">全年分摊比例</th><th class="r">清算调整数（元）</th><th>状态</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  return introHTML() + '<section class="panel"><div class="spread"><h2>纳税主体</h2><div class="row">' +
+    (ids.length ? '<span class="entry-way"><button class="btn" data-act="bkexport">导出备份</button><button class="btn" data-act="bkimport">导入备份</button>' + tip('数据只保存在当前浏览器中。导出备份可保存全部纳税主体和截止日设置；换电脑、换浏览器或交接给同事时，导入备份即可恢复。\n清除浏览器数据前请先导出。', '') + '</span>' +
+      '<button class="btn" data-act="sample">载入示例主体</button><button class="btn primary" data-act="new">新建纳税主体</button>' : '') +
+    '</div></div>' + backupPanel() + body + '<input type="file" id="bkfile" accept=".json,application/json" hidden></section>';
+}
+
+function entityHTML(e) {
+  var steps = [['1', '基本信息'], ['2', '全年数据'], ['3', '清算结果']];
+  var tabs = steps.map(function (s) {
+    return '<button role="tab" data-act="step" data-step="' + s[0] + '" aria-selected="' + (String(S.step) === s[0]) + '"><span class="k">' + s[0] + '</span>' + s[1] + '</button>';
+  }).join('');
+  var inner = S.step === 1 ? step1(e) : S.step === 2 ? step2(e) : step3(e);
+  return '<div class="crumb"><button class="btn ghost" data-act="back">← 全部主体</button><span class="muted">/</span><b>' + esc(e.name) + '</b>' +
+    (e.sample ? '<span class="badge b-A6">示例数据</span>' : '') + '</div>' +
+    '<div class="stepper" role="tablist">' + tabs + '</div>' + inner;
+}
+
+function step1(e) {
+  var monthOpts = function (sel) { var s = ''; for (var m = 1; m <= 12; m++) s += '<option value="' + m + '"' + (Number(sel) === m ? ' selected' : '') + '>' + m + '月</option>'; return s; };
+  return '<section class="panel"><div class="form">' +
+    '<div class="field"><label for="f-name">纳税主体名称</label><input class="inp" id="f-name" data-bind="name" value="' + esc(e.name) + '"></div>' +
+    '<div class="field"><label for="f-tax">纳税人识别号（选填）</label><input class="inp mono" id="f-tax" data-bind="taxId" value="' + esc(e.taxId) + '"></div>' +
+    '<div class="field"><span class="lbl">2026年12月所属期使用的申报表</span><div class="seg" role="radiogroup">' +
+      '<label><input type="radio" name="form" id="f-form-new" value="new" data-bind="form"' + (e.form !== 'old' ? ' checked' : '') + '>新表（试行）</label>' +
+      '<label><input type="radio" name="form" id="f-form-old" value="old" data-bind="form"' + (e.form === 'old' ? ' checked' : '') + '>旧表</label></div>' +
+      '<span class="help">只影响取数提示和清算调整数的填报栏次：新表第2B08栏，旧表第23b栏。是否属于试点纳税人以主管税务机关通知为准。</span></div>' +
+    '</div></section>' +
+    '<section class="panel"><h3>全年计算期间</h3>' +
+      '<p class="help small muted">按全年12个月计算，不设置年中开始或终止混营的特殊期间。</p>' +
+    '</section>' +
+    '<div class="spread"><div>' + (S.confirmDel ? '<div class="confirm">删除后无法恢复，确定删除“' + esc(e.name) + '”？<button class="btn danger" data-act="delyes">确认删除</button><button class="btn" data-act="delno">取消</button></div>' : '<button class="btn danger" data-act="del">删除这个主体</button>') + '</div>' +
+    '<button class="btn primary" data-act="step" data-step="2">下一步：填写全年数据 →</button></div>';
+}
+
+function step2(e) {
+  var h = HINTS[e.form === 'old' ? 'old' : 'new'];
+  var head = '<tr><th>月份</th>' + FIELDS.map(function (f, i) {
+      var label = f === 'T' ? '当月已转出<br>（无法划分部分）' : LABELS[f];
+      var t = f === 'T'
+        ? '只填按比例分摊转出的无法划分部分：\n· 不含专用于简易计税、免税项目的转出\n· 不含集体福利、非正常损失、红字发票等其他转出\n· 当月没做过填0\n上限：不大于当月共用进项税额' + (e.form === 'old' ? '；旧表不大于附列资料（二）第14、17、23b栏合计' : '') + '\n取数：' + h[f]
+        : '取数：' + h[f] + '。' + (f === 'I' ? '由人工判断，不得大于当月已抵扣进项税额。' : f === 'cap' ? '用于校验共用进项税额，不参与计算。' : '');
+      return '<th class="edit-col">' + label + tip(t, i < 3 ? 'l' : '') + '</th>'; }).join('') +
+    '<th>非应税交易收入<br>· 不得抵扣' + tip('来自其他收入归类明细，计入分子和分母。') + '</th>' +
+    '<th>其他非应税交易收入' + tip('除政策明确不得抵扣的非应税交易收入外，其余非应税交易收入均计入分母；包括存款利息。') + '</th>' +
+    '<th>当月比例</th><th>公式计算转出' + tip('当月共用进项税额 × 当月比例。') + '</th></tr>';
+  var rows = '';
+  for (var m = 1; m <= 12; m++) {
+    var d = (e.months && e.months[m]) || {};
+    rows += '<tr data-m="' + m + '"><td class="m">' + m + '月</td>' + FIELDS.map(function (f, ci) {
+      var inp = '<input class="cell" inputmode="decimal" id="c-' + m + '-' + f + '" data-m="' + m + '" data-f="' + f + '" data-ci="' + ci + '" value="' + cellText(d[f]) + '" aria-label="' + m + '月' + LABELS[f] + '">';
+      return '<td class="edit-col">' + ((f === 'I' || f === 'T') ? '<span class="cellwrap">' + inp + '<span class="tip flag' + (m >= 9 ? ' up' : '') + '" tabindex="0" role="note" data-flag="' + f + '" hidden>!</span></span>' : inp) + '</td>';
+    }).join('') + '<td class="derived" data-d="nd"></td><td class="derived" data-d="ok"></td><td class="derived" data-d="R"></td><td class="derived" data-d="Tf"></td></tr>';
+  }
+  var foot = '<tr><td>合计</td>' + FIELDS.map(function (f) { return '<td class="r num" data-t="' + f + '"></td>'; }).join('') +
+    '<td class="r num" data-t="nd"></td><td class="r num" data-t="ok"></td><td class="r num" data-t="R"></td><td class="r num" data-t="Tf"></td></tr>';
+  return '<section class="panel"><div class="spread"><div class="row" style="align-items:baseline"><h2>月度数据</h2><span class="muted small">单位：元</span></div>' +
+    '<div class="row"><span class="entry-way">手工录入' + tip('可从Excel整体复制，自动填入。') + '</span><span class="muted small">或</span>' +
+    '<span class="entry-way"><button class="btn" data-act="upload">上传申报表</button>' + tip('支持电子税务局导出的PDF申报表，可一次选多份，也可上传zip压缩包。自动读取销售额和当月已抵扣进项税额；共用进项税额、当月已转出由人工填写。目前支持旧表，新表待样本验证后开放。') + '</span>' +
+    '<input type="file" id="upfile" accept=".pdf,.zip,application/pdf,application/zip" multiple hidden></div></div>' +
+    uploadPanel(e) + legendHTML(e) +
+    '<div class="tbl-wrap"><table class="grid-tbl" id="grid"><thead>' + head + '</thead><tbody>' + rows + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
+    '<p class="muted small">全部销售额 = 一般计税 + 简易计税 + 免税三类之和。新表核对主表“全部销售额”0A00栏；旧表按主表第1、5、7、8栏合计核对。含即征即退项目的企业暂不支持。</p></section>' +
+    '<section class="panel"><div class="spread"><div><h2>其他收入归类明细</h2><p class="muted small">账上销售额以外的收入逐笔归类，其中只有非应税交易参与计算。工具按所选类型决定计入分子、分母还是不计入。没有就留空。</p></div><button class="btn" data-act="additem">＋ 添加一笔</button></div>' +
+    itemsHTML(e) + '</section>' +
+    '<div class="spread"><button class="btn" data-act="step" data-step="1">← 上一步</button><button class="btn primary" data-act="step" data-step="3">一键清算 →</button></div>';
+}
+
+var TYPE_KW = {
+  d_abroad: '境外 转口贸易 离岸', d_equity: '股权转让 有价证券 股票 处置股权', d_dividend: '分红 股利 投资收益 普通股', d_futures: '期货 平仓 实物交割',
+  d_other: '其他', d_pending: '待定 不确定 拿不准', e_insurance: '理赔 赔款 保险', e_donation: '捐赠 受赠 赠与', e_penalty: '违约金 赔偿 解约',
+  e_free_service: '无偿服务 无偿提供服务', e_receivable: '应收账款 债权转让', e_subsidy: '补贴 补助 政府 稳岗 奖励', e_other: '其他', a6_interest: '利息 存款 银行',
+  a6_fee: '行政事业性收费 政府性基金', a6_comp: '拆迁 征收 征用 补偿', f_agent: '代收 代付 代垫', f_equity_method: '权益法 投资收益',
+  f_other: '往来款 暂收', s_subsidy: '销售挂钩 补贴', s_other: '价外费用 视同销售 违约金 延期付款'
+};
+var GROUP_SHORT = { D: '明确不得抵扣 · 分子+分母', E: '其他非应税交易 · 仅分母', A6: '其他非应税交易 · 仅分母', F: '不计入', S: '应税交易 · 计入销售额' };
+var LABEL2KEY = {}; INCOME_TYPES.forEach(function (t) { LABEL2KEY[t.label] = t.key; });
+var LEGACY_TYPE_LABELS = {
+  '境外交易销售额（如转口贸易）': 'd_abroad',
+  '有偿转让股权（不含上市股票）': 'd_equity',
+  '股息红利': 'd_dividend',
+  '货物期货（不含实物交割）': 'd_futures',
+  '其他不得抵扣非应税交易': 'd_other',
+  '保险赔付（作为被保险人）': 'e_insurance',
+  '接受捐赠': 'e_donation',
+  '违约金（合同未履行且未发生应税交易）': 'e_penalty',
+  '转让自身应税交易形成的应收账款': 'e_receivable',
+  '财政补贴（与销售收入或数量不挂钩）': 'e_subsidy',
+  '存款利息': 'a6_interest',
+  '自行收取的行政事业性收费、政府性基金': 'a6_fee',
+  '依法被征收、征用取得的补偿': 'a6_comp'
+};
+function typeDatalist() {
+  return '<datalist id="tylist">' + INCOME_TYPES.map(function (t) { return '<option value="' + esc(t.label) + '" label="' + esc(GROUP_SHORT[t.cls] + '　' + (TYPE_KW[t.key] || '')) + '"></option>'; }).join('') + '</datalist>';
+}
+function matchType(q) {
+  q = String(q || '').trim(); if (!q) return null;
+  if (LABEL2KEY[q]) return LABEL2KEY[q];
+  if (LEGACY_TYPE_LABELS[q]) return LEGACY_TYPE_LABELS[q];
+  var hits = INCOME_TYPES.filter(function (t) { return t.label.indexOf(q) >= 0 || (TYPE_KW[t.key] || '').indexOf(q) >= 0; });
+  return hits.length === 1 ? hits[0].key : null;
+}
+function typeOptions(sel) {
+  var groups = [['D', '政策明确不得抵扣的非应税交易（计入分子和分母）'], ['E', '其他非应税交易（仅计入分母）'], ['F', '不属于交易的款项（不计入）'], ['S', '应税交易（应计入月度数据表的销售额，在此不重复计算）']];
+  return groups.map(function (g) {
+    return '<optgroup label="' + g[1] + '">' + INCOME_TYPES.filter(function (t) { return t.cls === g[0]; }).map(function (t) {
+      return '<option value="' + t.key + '"' + (t.key === sel ? ' selected' : '') + '>' + t.label + '</option>';
+    }).join('') + '</optgroup>';
+  }).join('');
+}
+function itemsHTML(e) {
+  var items = e.items || [];
+  if (!items.length) return '<div class="items"><div class="empty small"><p>暂无。常见的有存款利息、财政补贴、股息红利、股权转让、保险赔付。</p></div></div>';
+  return '<div class="items">' + items.map(function (it) {
+    var t = TYPE_MAP[it.type];
+    var ms = ''; for (var m = 1; m <= 12; m++) ms += '<option value="' + m + '"' + (Number(it.month) === m ? ' selected' : '') + '>' + m + '月</option>';
+    var badge = !t ? '<span class="badge b-F">未选类型</span>' :
+      '<span class="badge b-' + t.cls + '">' + CLS_LABEL[t.cls] + '</span>';
+    var hint = t ? esc(t.hint) : '请先选择收入类型。列表里每一组都有“其他”兜底项，选兜底项须写判定理由。';
+    var id = esc(it.id);
+    return '<div class="item" data-iid="' + id + '">' +
+      '<label class="fl" for="im-' + id + '"><span>月份</span><select class="inp" id="im-' + id + '" data-if="month">' + ms + '</select></label>' +
+      '<label class="fl ty" for="it-' + id + '"><span>收入类型</span><input class="inp tyin" id="it-' + id + '" data-if="typetext" list="tylist" autocomplete="off" value="' + esc(t ? t.label : '') + '" placeholder="输入关键词搜索，如：利息、补贴、分红"></label>' +
+      '<label class="fl" for="ia-' + id + '"><span>金额（元）</span><input class="inp num" inputmode="decimal" id="ia-' + id + '" data-if="amount" value="' + cellText(it.amount) + '" placeholder="0.00" style="text-align:right"></label>' +
+      (t && t.alt ? '<div class="fl"><span><label for="ix-' + id + '">转让收益（选填）</label>' + tip('金额栏按转让价款全额填写，用于正式计算。\n本栏填转让收益（转让价款减投资成本），结果页“口径敏感项目”列出按差额口径计算的比例和转出额，供与主管税务机关沟通参考，不影响正式结果。') + '</span><input class="inp num" inputmode="decimal" id="ix-' + id + '" data-if="altAmount" value="' + cellText(it.altAmount) + '" style="text-align:right"></div>'
+        : '<div class="fl" aria-hidden="true"></div>') +
+      '<label class="fl note" for="in-' + id + '"><span>' + (t && t.needNote ? '判定理由（必填）' : '备注（选填）') + '</span><input class="inp" id="in-' + id + '" data-if="note" value="' + esc(it.note) + '" placeholder="' + (t && t.needNote ? '说明为什么属于这一类' : '如：补贴文件名称、分红所属年度') + '"></label>' +
+      '<div class="fl act"><span>&nbsp;</span><button class="btn ghost" data-act="delitem" aria-label="删除这一笔">删除</button></div>' +
+      '<div class="hint">' + badge + '<span>' + hint + '</span></div></div>';
+  }).join('') + '</div>' + typeDatalist();
+}
+
+function srcState(d, f) {
+  if (!d.src || !d.src.auto || d.src.auto[f] === undefined) return '';
+  var v = d[f];
+  return (v !== '' && v !== undefined && v !== null && Math.abs(Number(v) - d.src.auto[f]) < 0.005) ? 'auto' : 'edited';
+}
+function legendHTML(e) {
+  var any = Object.keys(e.months || {}).some(function (k) { return e.months[k] && e.months[k].src; });
+  return any ? '<p class="legend small muted"><span><i class="lg auto"></i>来自申报表</span><span><i class="lg edited"></i>已人工修改</span><span>其余为人工录入。鼠标悬停在格子上可查看来源文件。</span></p>' : '';
+}
+function uploadPanel(e) {
+  var U = S.upload; if (!U) return '';
+  if (U.busy) return '<div class="up-panel"><p>正在读取 ' + U.total + ' 份文件…… 已完成 ' + U.done + ' 份</p></div>';
+  var okRows = U.results.filter(function (r) { return r.ok && !r.dup; });
+  var names = {}; okRows.forEach(function (r) { if (r.name) names[r.name] = 1; });
+  var rows = U.results.map(function (r) {
+    var period = r.year ? r.year + '年' + r.month + '月' : '—';
+    if (!r.ok) return '<tr class="err"><td>' + esc(r.file) + '</td><td>' + period + '</td><td colspan="6">' + esc(r.errors.join(' ')) + '</td></tr>';
+    var cur = (e.months && e.months[r.month]) || {};
+    var cmp = function (f) {
+      var nv = r.v[f], ov = cur[f];
+      var diff = ov !== undefined && ov !== '' && ov !== null && Math.abs(Number(ov) - nv) >= 0.005;
+      return '<td class="r num' + (diff ? ' chg' : '') + '"' + (diff ? ' title="现有数据 ' + fmt(Number(ov)) + '，将被替换"' : '') + '>' + fmt(nv) + '</td>';
+    };
+    var status = r.dup ? '<span class="badge b-F">同月有更晚申报的文件，已忽略</span>' : '<span class="badge b-E">可写入</span>' + (r.notes.length ? '<div class="muted small">' + esc(r.notes.join(' ')) + '</div>' : '');
+    return '<tr' + (r.dup ? ' class="err"' : '') + '><td>' + esc(r.file) + '</td><td>' + period + '</td>' + cmp('cap') + cmp('gen') + cmp('simple') + cmp('exempt') + '<td>' + esc(r.name || '') + '</td><td>' + status + '</td></tr>';
+  }).join('');
+  var warn = Object.keys(names).length > 1 ? '<p class="confirm">这些文件的纳税人名称不一致（' + Object.keys(names).map(esc).join('、') + '），请确认没有混入其他企业的申报表。</p>' : '';
+  var dec = okRows.filter(function (r) { return r.month === 12; })[0];
+  if (dec && dec.form !== (e.form === 'old' ? 'old' : 'new')) warn += '<p class="confirm">12月申报表是' + (dec.form === 'old' ? '旧表' : '新表') + '，与基本信息中选择的申报表不一致，写入时会一并改为' + (dec.form === 'old' ? '旧表' : '新表') + '。</p>';
+  return '<div class="up-panel"><div class="spread"><h3>申报表读取结果</h3><span class="muted small">标黄的数与现有数据不同，写入后会被替换。共用进项税额和当月已转出不受影响。</span></div>' + warn +
+    '<div class="tbl-wrap"><table><thead><tr><th>文件</th><th>所属期</th><th class="r">已抵扣进项税额</th><th class="r">一般计税销售额</th><th class="r">简易计税销售额</th><th class="r">免税销售额</th><th>纳税人名称</th><th>结果</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="row"><button class="btn primary" data-act="upapply"' + (okRows.length ? '' : ' disabled') + '>写入月度数据（' + okRows.length + ' 个月）</button><button class="btn" data-act="upcancel">放弃</button></div></div>';
+}
+
+var libs = {};
+function loadScript(url) {
+  if (libs[url]) return libs[url];
+  libs[url] = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = url; sc.onload = res; sc.onerror = function () { delete libs[url]; rej(new Error('load')); }; document.head.appendChild(sc); });
+  return libs[url];
+}
+var CDN = 'https://cdnjs.cloudflare.com/ajax/libs/';
+function ensurePdf() {
+  return loadScript(CDN + 'pdf.js/3.11.174/pdf.min.js').then(function () { return loadScript(CDN + 'pdf.js/3.11.174/pdf.worker.min.js'); }).then(function () {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN + 'pdf.js/3.11.174/pdf.worker.min.js';
+  });
+}
+function pdfItems(buf) {
+  return ensurePdf().then(function () {
+    return window.pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true }).promise;
+  }).then(function (doc) {
+    var out = [], chain = Promise.resolve();
+    for (var p = 1; p <= doc.numPages; p++) (function (p) {
+      chain = chain.then(function () { return doc.getPage(p); }).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+        tc.items.forEach(function (it) { if (it.str && it.str.trim()) out.push({ p: p, s: it.str, x: Math.round(it.transform[4]), y: Math.round(it.transform[5]) }); });
+      });
+    })(p);
+    return chain.then(function () { return out; });
+  });
+}
+function readFiles(fileList) {
+  var files = Array.prototype.slice.call(fileList);
+  var jobs = [];
+  var expand = files.map(function (f) {
+    if (/\.zip$/i.test(f.name)) {
+      return loadScript(CDN + 'jszip/3.10.1/jszip.min.js').then(function () { return window.JSZip.loadAsync(f); }).then(function (z) {
+        var ps = [];
+        z.forEach(function (path, entry) {
+          if (entry.dir || /__MACOSX|\/\._/.test(path) || !/\.pdf$/i.test(path)) return;
+          ps.push(entry.async('arraybuffer').then(function (b) { jobs.push({ name: path.split('/').pop(), buf: b }); }));
+        });
+        return Promise.all(ps);
+      }, function () { jobs.push({ name: f.name, err: '压缩包无法打开。' }); });
+    }
+    if (/\.pdf$/i.test(f.name)) return f.arrayBuffer().then(function (b) { jobs.push({ name: f.name, buf: b }); });
+    jobs.push({ name: f.name, err: '只支持PDF申报表或zip压缩包。' }); return Promise.resolve();
+  });
+  return Promise.all(expand).then(function () { return jobs.sort(function (a, b) { return a.name.localeCompare(b.name, 'zh'); }); });
+}
+function handleUpload(fileList) {
+  if (!fileList || !fileList.length) return;
+  S.upload = { busy: true, total: fileList.length, done: 0, results: [] }; render();
+  readFiles(fileList).then(function (jobs) {
+    S.upload.total = jobs.length; render();
+    var chain = Promise.resolve();
+    jobs.forEach(function (j) {
+      chain = chain.then(function () {
+        if (j.err) return { ok: false, errors: [j.err] };
+        return pdfItems(j.buf).then(parseReturn, function () { return { ok: false, errors: ['PDF无法打开，可能已加密或损坏。'] }; });
+      }).then(function (r) {
+        r.file = j.name; r.notes = r.notes || [];
+        if (r.ok && r.year !== YEAR) { r.ok = false; r.errors = ['所属期是' + r.year + '年，不是' + YEAR + '年度。']; }
+        if (!r.ok && !r.errors.length) r.errors = ['没有识别出申报数据。'];
+        S.upload.results.push(r); S.upload.done++; render();
+      });
+    });
+    return chain;
+  }).then(function () {
+    var byM = {};
+    S.upload.results.forEach(function (r) { if (r.ok) (byM[r.month] = byM[r.month] || []).push(r); });
+    Object.keys(byM).forEach(function (m) {
+      var arr = byM[m].sort(function (a, b) { return String(a.filed || '').localeCompare(String(b.filed || '')); });
+      arr.slice(0, -1).forEach(function (r) { r.dup = true; });
+    });
+    S.upload.results.sort(function (a, b) { return (a.month || 99) - (b.month || 99); });
+    S.upload.busy = false; render();
+  }, function () { S.upload = null; render(); toast('读取失败：PDF读取组件没有加载成功，请检查网络后重试。'); });
+}
+function applyUpload() {
+  var e = S.entities[S.cur], U = S.upload; if (!e || !U) return;
+  var n = 0;
+  U.results.forEach(function (r) {
+    if (!r.ok || r.dup) return;
+    var d = e.months[r.month] = e.months[r.month] || {};
+    ['cap', 'gen', 'simple', 'exempt'].forEach(function (f) { d[f] = r.v[f]; });
+    d.src = { file: r.file, filed: r.filed || '', form: r.form, at: Date.now(), auto: { cap: r.v.cap, gen: r.v.gen, simple: r.v.simple, exempt: r.v.exempt }, ref: r.form === 'old' ? r.v.ref : null, refDetail: r.form === 'old' && r.detail ? { o14: r.detail.o14, o17: r.detail.o17, o23b: r.detail.o23b } : null, outTotal: r.v.outTotal != null ? r.v.outTotal : null, jzjt: r.v.jzjt || 0 };
+    if (r.month === 12) e.form = r.form;
+    n++;
+  });
+  S.upload = null; save(e); render(); toast('已写入 ' + n + ' 个月。共用进项税额和当月已转出请人工填写。');
+}
+
+function refreshGrid() {
+  var e = S.entities[S.cur]; if (!e) return;
+  var a = annual(e);
+  a.rows.forEach(function (r) {
+    var tr = document.querySelector('#grid tr[data-m="' + r.m + '"]'); if (!tr) return;
+    tr.classList.toggle('out', !r.inPeriod);
+    tr.querySelector('[data-d="nd"]').textContent = r.nd ? fmt(r.nd) : '';
+    tr.querySelector('[data-d="ok"]').textContent = r.ok ? fmt(r.ok) : '';
+    tr.querySelector('[data-d="R"]').textContent = r.R === null ? (r.filled ? '不适用' : '') : pct(r.R);
+    tr.querySelector('[data-d="Tf"]').textContent = r.filled ? fmt(r.Tf) : '';
+    var d = (e.months && e.months[r.m]) || {};
+    FIELDS.forEach(function (f) {
+      var inp = tr.querySelector('[data-f="' + f + '"]'); if (!inp) return;
+      var st = srcState(d, f);
+      inp.classList.toggle('auto', st === 'auto'); inp.classList.toggle('edited', st === 'edited');
+      var title = st === 'auto' ? '来自申报表：' + d.src.file : st === 'edited' ? '已人工修改，申报表数为 ' + fmt(d.src.auto[f]) + '（' + d.src.file + '）' : '';
+      var flagMsg = '';
+      if (f === 'I') {
+        var overCap = r.cap !== null && r.I > r.cap + 0.005;
+        inp.classList.toggle('over', overCap);
+        if (overCap) flagMsg = '共用进项税额 ' + fmt(r.I) + ' 元，大于当月已抵扣进项税额 ' + fmt(r.cap) + ' 元。共用进项只能是已抵扣进项的一部分，修改前不能清算。';
+      }
+      var flagLv = flagMsg ? 'err' : '';
+      if (f === 'T' && r.I > 0 && r.T > r.I + 0.005) { flagMsg = '当月已转出 ' + fmt(r.T) + ' 元，大于当月共用进项税额 ' + fmt(r.I) + ' 元。分摊比例不会超过100%，请核对。'; flagLv = 'err'; }
+      else if (f === 'T' && r.ref !== null && r.T > r.ref + 0.005) { flagLv = 'err';
+        var rd = d.src && d.src.refDetail;
+        flagMsg = '当月已转出 ' + fmt(r.T) + ' 元，大于旧表附列资料（二）' + (rd ? '第14栏 ' + fmt(rd.o14) + ' ＋ 第17栏 ' + fmt(rd.o17) + ' ＋ 第23b栏 ' + fmt(rd.o23b) + ' ＝ ' : '第14、17、23b栏合计 ') + fmt(r.ref) +
+          ' 元。旧表的无法划分转出只能填在这三栏里，请核对。';
+      }
+      else if (f === 'T' && r.inPeriod && r.T > 0 && r.numer === 0) { flagLv = 'warn'; flagMsg = '当月没有简易计税、免税销售额和不得抵扣非应税交易收入，按公式无法划分转出应为0。\n请确认是否误填了专用转出。'; }
+      else if (f === 'T' && r.outTotal !== null && r.outTotal > 0 && r.T > 0 && Math.abs(r.T - r.outTotal) < 0.005) { flagLv = 'warn'; flagMsg = '与申报表进项税额转出合计（主表第14栏）相同。\n本列只填无法划分部分，请确认没有把全部转出照抄过来。'; }
+      var fl = tr.querySelector('[data-flag="' + f + '"]');
+      if (fl) { fl.hidden = !flagMsg; fl.classList.toggle('warn', flagLv === 'warn'); fl.setAttribute('data-tip', flagMsg); fl.setAttribute('aria-label', flagMsg); }
+      inp.title = title;
+    });
+  });
+  var tot = { cap: 0, I: 0, T: 0, gen: 0, simple: 0, exempt: 0, nd: 0, ok: 0 };
+  a.rows.forEach(function (r) { Object.keys(tot).forEach(function (k) { tot[k] += r[k] || 0; }); });
+  var g = $('#grid'); if (!g) return;
+  Object.keys(tot).forEach(function (k) { var c = g.querySelector('[data-t="' + k + '"]'); if (c) c.textContent = fmt(tot[k]); });
+  g.querySelector('[data-t="R"]').textContent = pct(a.R);
+  g.querySelector('[data-t="Tf"]').textContent = fmt(a.sumTf);
+}
+
+function step3(e) {
+  var c = calc(e);
+  var warns = '<ul class="warns">' + c.warnings.map(function (w) {
+    var l = { block: '无法计算', warn: '请注意', info: '说明' }[w.lv];
+    return '<li class="' + w.lv + '"><span class="lv ' + w.lv + '">' + l + '</span><span>' + esc(w.text) + '</span></li>';
+  }).join('') + '</ul>';
+  if (c.blocked) {
+    return '<section class="panel"><h2>还不能清算</h2>' + warns + '<div><button class="btn primary" data-act="step" data-step="2">去填写数据</button></div></section>';
+  }
+  var d = c.delta, cls = d > 0 ? 'pos' : d < 0 ? 'neg' : 'zero';
+  var dir = d > 0 ? '需补转出进项税额' : d < 0 ? '可转回多转出的进项税额' : '无需调整';
+  var col = e.form === 'old' ? '附列资料（二）第23b栏' : '附列资料（二）第2B08栏';
+  var filing = d === 0 ? '<p>全年应转出与逐月已转出一致，清算调整栏次填0。</p>' :
+    '<span class="muted small">2026年12月所属期申报表（2027年1月申报期办理）</span><span>' + col + '</span><span class="line">' + (d < 0 ? '−' : '') + fmt(Math.abs(d)) + ' 元</span>' +
+    (e.form === 'old' ? '<span class="muted small">第23b栏同时承载其他转出事项，建议留存说明，注明此数为无法划分进项年度清算调整。</span>' : '');
+
+  var chain = '<div class="chain">' +
+    ln('全年共用进项税额', fmt(c.I), '1月至12月') +
+    ln('分子：简易计税销售额 + 免税销售额 + 非应税交易收入 · 不得抵扣', fmt(c.numer)) +
+    ln('分母：全部销售额 + 非应税交易收入（不得抵扣及可抵扣）', fmt(c.denom)) +
+    ln('全年分摊比例', pct(c.R), '分子 ÷ 分母') +
+    ln('全年应转出', fmt(c.Ttot), '共用进项 × 比例') +
+    ln('逐月已转出合计', fmt(c.Tacc)) +
+    '<div class="tot"><span>清算调整数</span><span class="v ' + (d > 0 ? 'pos-t' : d < 0 ? 'neg-t' : '') + '">' + fmt(d) + '</span></div></div>';
+
+  var attr = '<div class="chain">' +
+    ln('比例波动带来的差异', fmt(c.rateEffect), '各月比例与全年比例不同造成；这是年度清算要校正的部分') +
+    ln(c.fillEffect >= 0 ? '逐月少转出的部分' : '逐月多转出的部分（负数）', fmt(c.fillEffect), '各月公式计算转出合计，减去实际已转出合计') +
+    '<div class="tot"><span>合计 = 清算调整数</span><span class="v">' + fmt(d) + '</span></div></div>';
+
+  var mrows = c.rows.map(function (r) {
+    return '<tr' + (r.inPeriod ? '' : ' class="out"') + '><td class="m">' + r.m + '月</td><td class="r num">' + fmt(r.I) + '</td><td class="r num">' + (r.R === null ? '不适用' : pct(r.R)) + '</td>' +
+      '<td class="r num">' + fmt(r.Tf) + '</td><td class="r num">' + fmt(r.T) + '</td><td class="r num">' + fmt(r.contrib) + '</td></tr>';
+  }).join('');
+  var mtable = '<div class="tbl-wrap"><table><thead><tr><th>月份</th><th class="r">共用进项</th><th class="r">当月比例</th><th class="r">公式计算转出</th><th class="r">实际已转出</th><th class="r">对比例差异的影响</th></tr></thead><tbody>' + mrows + '</tbody></table></div>';
+
+  var sens = '';
+  if (c.sensitive.length) {
+    sens = '<section class="panel"><h3>口径敏感项目</h3><p class="muted small">下列收入的归类或计量方式会让全年比例变动2个百分点以上（股权转让按差额口径对照时一律列出）。当前结果按默认口径计算。</p>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>月份</th><th>项目</th><th class="r">金额</th><th>测算口径</th><th class="r">测算比例</th><th class="r">测算全年应转出</th><th class="r">与当前相差</th></tr></thead><tbody>' +
+      c.sensitive.map(function (s) {
+        return '<tr><td>' + s.item.month + '月</td><td>' + esc(s.t.label) + '</td><td class="r num">' + fmt(num(s.item.amount)) + '</td><td>' + s.what + '</td><td class="r num">' + pct(s.R2) + '</td><td class="r num">' + fmt(s.T2) + '</td><td class="r num">' + fmt(r2(s.T2) - c.Ttot) + '</td></tr>';
+      }).join('') + '</tbody></table></div></section>';
+  }
+
+  var entry = d === 0 ? '无需编制调整分录。' : d > 0 ?
+    '借：主营业务成本（或相关成本费用科目）　' + fmt(d) + '\n　贷：应交税费——应交增值税（进项税额转出）　' + fmt(d) :
+    '红字冲回（金额 ' + fmt(-d) + '）：\n借：主营业务成本（或相关成本费用科目）　−' + fmt(-d) + '\n　贷：应交税费——应交增值税（进项税额转出）　−' + fmt(-d);
+
+  var exp = S.downloads && window.XLSX ? '<button class="btn primary" data-act="export">导出 Excel 底稿</button>' : '';
+  return '<div class="verdict"><div class="main ' + cls + '"><span class="muted">' + dir + '</span><span class="big">' + fmt(Math.abs(d)) + '<small>元</small></span>' +
+    '<span class="muted small">全年分摊比例 ' + pct(c.R) + ' · 全年应转出 ' + fmt(c.Ttot) + ' 元 · 逐月已转出 ' + fmt(c.Tacc) + ' 元</span></div>' +
+    '<div class="filing"><b>申报填写</b>' + filing + '</div></div>' +
+    (c.warnings.length ? hintsPanel(c, warns) : '') +
+    '<div class="two"><section class="panel"><h3>计算过程</h3>' + chain + '</section><section class="panel"><h3>调整原因分析</h3>' + attr + '</section></div>' +
+    sens +
+    '<details class="panel fold" id="monthly-fold"><summary><h3>逐月明细</h3><span class="muted small">各月比例、公式计算转出与实际已转出</span></summary>' + mtable + '</details>' +
+    '<section class="panel"><h3>会计分录（记入2026年12月）</h3><div class="entry">' + esc(entry) + '</div></section>' +
+    '<div class="spread"><button class="btn" data-act="step" data-step="2">← 修改数据</button><div class="row"><button class="btn" data-act="copy">复制结果</button>' + exp + '</div></div>' +
+    '<textarea class="copybox" id="copybox" hidden readonly></textarea>';
+}
+ function tip(t, side) { return '<span class="tip' + (side ? ' ' + side : '') + '" tabindex="0" role="note" aria-label="' + esc(t) + '" data-tip="' + esc(t) + '">?</span>'; }
+function hintsPanel(c, warns) {
+  var n = { block: 0, warn: 0, info: 0 }; c.warnings.forEach(function (w) { n[w.lv]++; });
+  var parts = [];
+  if (n.block) parts.push('<span class="cnt-block">' + n.block + '项错误！</span>');
+  if (n.warn) parts.push('<span class="cnt-warn">' + n.warn + '项提醒</span>');
+  if (n.info) parts.push('<span class="cnt-info">' + n.info + '项说明</span>');
+  return '<details class="panel fold"' + (n.block ? ' open' : '') + '><summary><h3>提示</h3><span class="warn-count">（' + parts.join(' · ') + '）</span></summary>' + warns + '</details>';
+}
+function ln(k, v, f) { return '<div><span>' + k + (f ? '<span class="f"><br>' + f + '</span>' : '') + '</span><span class="v">' + v + '</span></div>'; }
+
+/* ===== 事件 ===== */
+$('#chips').addEventListener('click', function (ev) {
+  if (ev.target.closest('[data-bk]')) { exportBackup(); return; }
+  var b = ev.target.closest('[data-dl]'); if (!b) return;
+  var a = b.getAttribute('data-dl');
+  if (a === 'edit') { S.editDl = true; renderChips(); var i = $('#dl-in'); if (i) i.focus(); return; }
+  if (a === 'save') { var v = $('#dl-in').value; if (!v) { toast('请先选择日期'); return; } S.settings = { deadline: v }; saveSettings(); toast('截止日已保存'); }
+  if (a === 'clear') { S.settings = { deadline: '' }; saveSettings(); }
+  S.editDl = false; renderChips();
+});
+var main = $('#main');
+main.addEventListener('click', function (ev) {
+  var t = ev.target.closest('[data-act]'); if (!t) return;
+  var act = t.getAttribute('data-act'); var e = S.entities[S.cur];
+  if (act === 'new') { var n = newEntity(); S.entities[n.id] = n; save(n); S.cur = n.id; S.view = 'entity'; S.step = 1; S.confirmDel = false; render(); var f = $('#f-name'); if (f) { f.focus(); f.select(); } }
+  else if (act === 'sample') { var s = sampleEntity(); S.entities[s.id] = s; save(s); S.cur = s.id; S.view = 'entity'; S.step = 3; render(); }
+  else if (act === 'open') { S.cur = t.getAttribute('data-id'); S.view = 'entity'; S.step = 1; S.confirmDel = false; render(); }
+  else if (act === 'back') { S.view = 'list'; S.cur = null; S.upload = null; render(); }
+  else if (act === 'step') { S.step = Number(t.getAttribute('data-step')); S.confirmDel = false; render(); window.scrollTo(0, 0); }
+  else if (act === 'del') { S.confirmDel = true; render(); }
+  else if (act === 'delno') { S.confirmDel = false; render(); }
+  else if (act === 'delyes') { removeEntity(S.cur); S.confirmDel = false; S.view = 'list'; S.cur = null; render(); toast('已删除'); }
+  else if (act === 'additem' && e) {
+    var last = (e.items || []).slice(-1)[0];
+    e.items = e.items || []; e.items.push({ id: uid('i'), month: last ? last.month : 12, type: '', amount: '', note: '' });
+    save(e); render(); var lastEl = main.querySelectorAll('.item input[data-if="typetext"]'); if (lastEl.length) lastEl[lastEl.length - 1].focus();
+  }
+  else if (act === 'delitem' && e) {
+    var id = t.closest('[data-iid]').getAttribute('data-iid');
+    e.items = (e.items || []).filter(function (x) { return x.id !== id; }); save(e); render();
+  }
+  else if (act === 'export' && e) exportXlsx(e);
+  else if (act === 'upload') { var fi = $('#upfile'); if (fi) { fi.value = ''; fi.click(); } }
+  else if (act === 'upapply') applyUpload();
+  else if (act === 'upcancel') { S.upload = null; render(); }
+  else if (act === 'copy' && e) copyResult(e);
+  else if (act === 'bkexport') exportBackup();
+  else if (act === 'bkimport') { var bf = $('#bkfile'); if (bf) { bf.value = ''; bf.click(); } }
+  else if (act === 'bkmerge') applyBackup('merge');
+  else if (act === 'bkreplace') applyBackup('replace');
+  else if (act === 'bkcancel') { S.bk = null; render(); }
+});
+main.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Enter' && ev.target.matches('tr[data-act="open"]')) ev.target.click();
+  if (ev.target.matches('input.cell') && (ev.key === 'Enter' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+    var m = Number(ev.target.dataset.m) + (ev.key === 'ArrowUp' ? -1 : 1);
+    var nx = $('#c-' + m + '-' + ev.target.dataset.f); if (nx) { ev.preventDefault(); nx.focus(); nx.select(); }
+  }
+});
+main.addEventListener('input', function (ev) {
+  var el = ev.target, e = S.entities[S.cur]; if (!e) return;
+  if (el.matches('input.cell')) {
+    var v = parseNum(el.value);
+    el.classList.toggle('bad', Number.isNaN(v));
+    if (Number.isNaN(v)) return;
+    e.months = e.months || {}; e.months[el.dataset.m] = e.months[el.dataset.m] || {};
+    e.months[el.dataset.m][el.dataset.f] = v;
+    save(e); refreshGrid(); return;
+  }
+  if (el.dataset.bind && el.type !== 'checkbox' && el.type !== 'radio' && el.tagName !== 'SELECT') { e[el.dataset.bind] = el.value; save(e); return; }
+  if (el.dataset.if && el.tagName === 'INPUT') {
+    var it = itemOf(el); if (!it) return;
+    if (el.dataset.if === 'typetext') { el.classList.remove('bad'); return; }
+    if (el.dataset.if === 'note') it.note = el.value;
+    else { var nv = parseNum(el.value); el.classList.toggle('bad', Number.isNaN(nv)); if (Number.isNaN(nv)) return; it[el.dataset.if] = nv; }
+    save(e); refreshGrid();
+  }
+});
+main.addEventListener('change', function (ev) {
+  var el = ev.target;
+  if (el.id === 'bkfile') { readBackup(el.files && el.files[0]); return; }
+  var e = S.entities[S.cur]; if (!e) return;
+  if (el.id === 'upfile') { handleUpload(el.files); return; }
+  if (el.dataset.bind && (el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT')) {
+    var k = el.dataset.bind;
+    if (el.type === 'checkbox') e[k] = el.checked;
+    else if (el.tagName === 'SELECT') e[k] = Number(el.value);
+    else e[k] = el.value;
+    if (k === 'mixStart' && e.mixEnd < e.mixStart) e.mixEnd = e.mixStart;
+    if (k === 'mixEnd' && e.mixEnd < e.mixStart) e.mixStart = e.mixEnd;
+    save(e); render(); var back = document.getElementById(el.id); if (back) back.focus(); return;
+  }
+  if (el.dataset.if === 'typetext') {
+    var ti = itemOf(el); if (!ti) return;
+    var key = matchType(el.value);
+    if (!key) { if (el.value.trim()) { el.classList.add('bad'); toast('没有找到唯一匹配的收入类型，请换个关键词或从列表中选择'); } else if (ti.type) { el.value = TYPE_MAP[ti.type].label; } return; }
+    ti.type = key; save(e); render();
+    var amt = document.getElementById('ia-' + ti.id); if (amt) amt.focus();
+    return;
+  }
+  if (el.dataset.if && el.tagName === 'SELECT') {
+    var it = itemOf(el); if (!it) return;
+    it[el.dataset.if] = el.dataset.if === 'month' ? Number(el.value) : el.value;
+    save(e); render(); var b = document.getElementById(el.id); if (b) b.focus();
+  }
+});
+main.addEventListener('focusout', function (ev) {
+  var el = ev.target;
+  if ((el.matches('input.cell') || (el.dataset.if && el.dataset.if !== 'note' && el.dataset.if !== 'typetext' && el.tagName === 'INPUT')) && !el.classList.contains('bad')) {
+    var v = parseNum(el.value); if (v !== '' && !Number.isNaN(v)) el.value = fmt(v);
+  }
+});
+main.addEventListener('paste', function (ev) {
+  var el = ev.target; if (!el.matches('input.cell')) return;
+  var text = (ev.clipboardData || window.clipboardData).getData('text') || '';
+  if (!/[\t\n]/.test(text.replace(/\s+$/, ''))) return;
+  ev.preventDefault();
+  var e = S.entities[S.cur];
+  var lines = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n');
+  var m0 = Number(el.dataset.m), c0 = Number(el.dataset.ci), n = 0, bad = 0;
+  lines.forEach(function (line, ri) {
+    var m = m0 + ri; if (m > 12) return;
+    line.split('\t').forEach(function (cell, cj) {
+      var f = FIELDS[c0 + cj]; if (!f) return;
+      var v = parseNum(cell); if (Number.isNaN(v)) { bad++; return; }
+      e.months[m] = e.months[m] || {}; e.months[m][f] = v; n++;
+    });
+  });
+  save(e); render();
+  toast('已粘贴 ' + n + ' 个单元格' + (bad ? '，' + bad + ' 个不是数字已跳过' : ''));
+});
+function itemOf(el) { var e = S.entities[S.cur]; var id = el.closest('[data-iid]').getAttribute('data-iid'); return (e.items || []).filter(function (x) { return x.id === id; })[0]; }
+
+/* ===== 导出 ===== */
+function sheetData(e) {
+  var c = calc(e), d = c.delta;
+  var col = e.form === 'old' ? '附列资料（二）第23b栏' : '附列资料（二）第2B08栏';
+  var summary = [
+    ['无法划分进项税额年度汇总清算表（2026年度）'], [],
+    ['纳税主体', e.name], ['纳税人识别号', e.taxId || ''], ['申报表', e.form === 'old' ? '旧表' : '新表（试行）'],
+    ['计算期间', '1月至12月（全年）'],
+    ['非应税交易收入口径', '全部计入分母；政策明确不得抵扣部分同时计入分子'], [],
+    ['全年共用进项税额', c.I], ['分子：简易计税销售额＋免税销售额＋政策明确不得抵扣的非应税交易收入', c.numer], ['分母：全部销售额＋全部非应税交易收入', c.denom],
+    ['全年分摊比例', c.R === null ? '' : Number((c.R).toFixed(6))], ['全年应转出', c.Ttot], ['逐月已转出合计', c.Tacc], ['清算调整数', d],
+    ['其中：比例波动带来的差异', c.rateEffect], ['其中：逐月转出与公式差额', c.fillEffect], [],
+    ['申报填写', d === 0 ? '无需调整' : '2026年12月所属期申报表（2027年1月申报期办理）' + col + '：' + d],
+    ['会计分录', d > 0 ? '借：主营业务成本等 ' + d + '；贷：应交税费——应交增值税（进项税额转出） ' + d : d < 0 ? '红字冲回 ' + (-d) : '无需调整'],
+    [], ['生成时间', new Date().toLocaleString('zh-CN')]
+  ];
+  var monthly = [['月份', '当月已抵扣进项税额', '共用进项税额', '当月已转出（无法划分部分）', '一般计税销售额', '简易计税销售额', '免税销售额', '非应税交易收入·明确不得抵扣', '其他非应税交易收入', '当月比例', '公式计算转出', '对比例差异的影响']];
+  c.rows.forEach(function (r) {
+    monthly.push([r.m + '月', r.cap === null ? '' : r.cap, r.I, r.T, r.gen, r.simple, r.exempt, r.nd, r.ok, r.R === null ? '不适用' : Number(r.R.toFixed(6)), r2(r.Tf), r.contrib === undefined ? '' : r2(r.contrib)]);
+  });
+  var items = [['月份', '类型', '公式处理', '金额', '对照金额', '备注 / 判定理由']];
+  (e.items || []).forEach(function (it) { var t = TYPE_MAP[it.type] || {}; items.push([it.month + '月', t.label || '', t.cls === 'A6' ? (e.includeA6 ? '仅分母' : '不计入') : CLS_LABEL[t.cls] || '', num(it.amount), it.altAmount === '' || it.altAmount === undefined ? '' : num(it.altAmount), it.note || '']); });
+  var notes = [['级别', '内容']];
+  c.warnings.forEach(function (w) { notes.push([{ block: '无法计算', warn: '请注意', info: '说明' }[w.lv], w.text]); });
+  c.sensitive.forEach(function (s) { notes.push(['口径敏感', s.item.month + '月' + s.t.label + '：' + s.what + '，比例 ' + pct(s.R2) + '，全年应转出 ' + fmt(s.T2)]); });
+  notes.push([], ['口径', '公式依据实施条例第二十三条、财政部 税务总局公告2026年第13号；非应税交易收入均计入分母，政策明确不得抵扣的部分计入分子；股权转让全额、期货平仓盈亏等计量口径为工具默认口径。']);
+  return { summary: summary, monthly: monthly, items: items, notes: notes };
+}
+function exportXlsx(e) {
+  var d = sheetData(e), wb = XLSX.utils.book_new();
+  var add = function (rows, name, widths) { var ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = widths.map(function (w) { return { wch: w }; }); XLSX.utils.book_append_sheet(wb, ws, name); };
+  add(d.summary, '清算结果', [44, 60]); add(d.monthly, '逐月明细', [8, 12, 16, 16, 18, 18, 18, 18, 22, 12, 16, 18]);
+  add(d.items, '其他收入归类明细', [8, 34, 22, 16, 16, 40]); add(d.notes, '提示与口径', [10, 100]);
+  var buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  var name = (e.name || '纳税主体').replace(/[\\\/:*?"<>|]/g, '') + '_2026年度无法划分进项清算.xlsx';
+  S.downloads.save({ filename: name, data: new Uint8Array(buf) }).then(function () { toast('已导出'); }, function (err) {
+    if (err && err.code === 'declined') return;
+    toast(err && err.code === 'rate_limited' ? '已有一个保存窗口打开，请先处理。' : '导出不可用，请改用“复制结果”。');
+  });
+}
+function copyResult(e) {
+  var d = sheetData(e);
+  var txt = d.summary.concat([[]], d.monthly).map(function (r) { return r.join('\t'); }).join('\n');
+  var box = $('#copybox');
+  var fallback = function () { box.hidden = false; box.value = txt; box.focus(); box.select(); toast('已选中全部内容，请按 Ctrl+C 复制'); };
+  try { navigator.clipboard.writeText(txt).then(function () { toast('已复制，可直接粘贴到 Excel'); }, fallback); } catch (err) { fallback(); }
+}
+
+render();
+initStore();
+</script>
